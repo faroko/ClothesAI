@@ -59,8 +59,8 @@ export const TYPES = [
 export const TYPE_BY_ID = Object.fromEntries(TYPES.map((t) => [t.id, t]));
 
 export const CATEGORIES = [
-  { id: 'top', label: 'Vrchné' },
-  { id: 'bottom', label: 'Spodné' },
+  { id: 'top', label: 'Tričká a vrchy' },
+  { id: 'bottom', label: 'Nohavice a sukne' },
   { id: 'dress', label: 'Šaty a overaly' },
   { id: 'outer', label: 'Bundy a kabáty' },
   { id: 'shoes', label: 'Obuv' },

@@ -2,12 +2,12 @@
 // - súbory appky sa uložia pri inštalácii
 // - AI model a knižnice sa uložia pri prvom použití
 // - počasie sa vždy skúša načítať z internetu (appka si ho sama ukladá)
-const VERSION = 'clothesai-v1';
+const VERSION = 'clothesai-v2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './js/app.js', './js/store.js', './js/db.js', './js/ui.js', './js/taxonomy.js', './js/colors.js',
-  './js/engine.js', './js/gaps.js', './js/imaging.js', './js/weather.js',
+  './js/engine.js', './js/gaps.js', './js/imaging.js', './js/segment.js', './js/maskeditor.js', './js/weather.js',
   './js/recognition/index.js', './js/recognition/offline.js', './js/recognition/cloud.js',
   './js/views/today.js', './js/views/wardrobe.js', './js/views/add.js', './js/views/item.js',
   './js/views/outfits.js', './js/views/plan.js', './js/views/tryon.js', './js/views/more.js',

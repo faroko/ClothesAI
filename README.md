@@ -6,7 +6,7 @@ Beží v Chrome bez inštalácie z obchodu, dá sa pridať na plochu a funguje a
 
 ## Čo vie
 
-- **Fotenie kúskov** s automatickým odstránením pozadia
+- **Fotenie kúskov** s AI vyrezaním z pozadia (model U²-Net-p v telefóne) a ručným dočistením štetcom
 - **Offline AI rozpoznanie** typu kúsku (model MobileNet v2 priamo v telefóne) a hlavných farieb
 - **Šatník** s filtrami a vyhľadávaním (napr. „modrá košeľa“)
 - **Doplnky:** čiapka, šál, rukavice, náhrdelník, náramok, náušnice, hodinky, mašľa, opasok, kabelka, okuliare, kravata
@@ -27,10 +27,10 @@ Ako appka rozhoduje (strom rozhodnutí) je popísané v [docs/ARCHITEKTURA.md](d
 
 1. Otvor v Chrome adresu appky (GitHub Pages).
 2. V menu Chrome (⋮) ťukni na **Pridať na plochu** alebo **Inštalovať aplikáciu**.
-3. Pri prvom pridaní kúsku sa stiahne AI model (asi 14 MB). Potom už všetko funguje aj bez internetu.
+3. Pri prvom pridaní kúsku sa stiahnu AI modely (spolu asi 30 MB). Potom už všetko funguje aj bez internetu.
    Internet je potrebný len na počasie a vyhľadanie mesta.
 
-Tip: kúsky foť na jednofarebnom podklade (posteľ, podlaha), ktorý sa farebne líši od oblečenia.
+Tip: kúsok rozlož celý do záberu. Ak AI niečo vyreže zle, ťukni na „Dočistiť ručne“ a štetcom zmaž alebo vráť časti.
 
 ## Spustenie na počítači
 
@@ -55,5 +55,7 @@ npm test
 
 ## Použité knižnice a dáta
 
+- [U²-Net](https://github.com/xuebinqin/U-2-Net) (model u2netp) – Apache License 2.0
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) – MIT License
 - [TensorFlow.js](https://github.com/tensorflow/tfjs) a [MobileNet](https://github.com/tensorflow/tfjs-models/tree/master/mobilenet) – Apache License 2.0
 - Počasie a geokódovanie: [Open-Meteo](https://open-meteo.com/) – CC BY 4.0

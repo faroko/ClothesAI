@@ -53,15 +53,19 @@ Pri ďalších návrhoch sa tieto skóre pripočítajú k hodnoteniu kombinácie
 flowchart LR
     A[Fotka] --> B[Zmenšenie na max 1000 px]
     B --> C{Odstrániť pozadie?}
-    C -- áno --> D[Farba pozadia z okrajov,<br/>zaplavenie od okrajov,<br/>najväčší objekt, orezanie]
+    C -- áno --> D[AI model U²-Net-p:<br/>maska hlavného objektu,<br/>najväčší objekt, orezanie<br/>záloha: metóda podľa farby okrajov]
+    D --> R{Treba dočistiť?}
+    R -- áno --> M[Štetec: Zmazať / Vrátiť]
+    M --> E
+    R -- nie --> E
     C -- nie --> E
-    D --> E[Offline AI: MobileNet v2<br/>odhad typu]
+    E[Offline AI: MobileNet v2<br/>odhad typu]
     E --> F[Hlavné farby: k-means]
     F --> G[Predvyplnený formulár]
     G --> H[Kontrola a uloženie do IndexedDB]
 ```
 
-Odstránenie pozadia (`js/imaging.js`) funguje najlepšie, keď kúsok fotíš na jednofarebnom podklade, ktorý sa od kúsku líši.
+Vyrezanie kúsku robí `js/segment.js` (model U²-Net-p cez ONNX Runtime Web, 320×320). Keď model nie je dostupný, použije sa záložná metóda podľa farby okrajov z `js/imaging.js`. Ručné dočistenie je v `js/maskeditor.js`.
 
 ## Štruktúra kódu
 

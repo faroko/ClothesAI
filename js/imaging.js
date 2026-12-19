@@ -31,7 +31,7 @@ export function scaleCanvas(canvas, maxSide) {
   return c;
 }
 
-// ---------- Odstránenie pozadia ----------
+// ---------- Odstránenie pozadia podľa farby (záložná metóda, keď AI model nie je k dispozícii) ----------
 // Postup:
 // 1. Zmenšíme obrázok na ~360 px kvôli rýchlosti.
 // 2. Z okrajov fotky zistíme farbu pozadia (2–3 najčastejšie farby okraja).
@@ -39,7 +39,8 @@ export function scaleCanvas(canvas, maxSide) {
 //    pozadia a susedí s už nájdeným pozadím. Oblečenie v strede tak zostane.
 // 4. Necháme len najväčší súvislý objekt (odstráni drobné šmuhy).
 // 5. Zjemníme okraj masky a orežeme obrázok na rozmer kúsku.
-// Ak výsledok nedáva zmysel (objekt je príliš malý/veľký), vrátime pôvodnú fotku.
+// Ak výsledok nedáva zmysel (objekt je príliš malý/veľký), vrátime mask: null.
+// Vracia { mask: Float32Array(w*h) 0..1, removed }
 export function removeBackground(canvas, { tolerance: tolOverride } = {}) {
   const small = scaleCanvas(canvas, 360);
   const w = small.width, h = small.height;
@@ -90,7 +91,7 @@ export function removeBackground(canvas, { tolerance: tolOverride } = {}) {
     if (size > bestSize) { bestSize = size; bestLabel = id; }
   }
   const ratio = bestSize / (w * h);
-  if (bestLabel < 0 || ratio < 0.03 || ratio > 0.95) return { canvas, removed: false };
+  if (bestLabel < 0 || ratio < 0.03 || ratio > 0.95) return { mask: null, removed: false };
 
   // maska: hlavný objekt + väčšie časti (napr. dve topánky)
   const keep = new Set(sizes.map((s, id) => (s > bestSize * 0.25 ? id : -1)).filter((id) => id >= 0));
@@ -98,36 +99,43 @@ export function removeBackground(canvas, { tolerance: tolOverride } = {}) {
   mask.width = w; mask.height = h;
   const mctx = mask.getContext('2d');
   const md = mctx.createImageData(w, h);
-  let minX = w, minY = h, maxX = 0, maxY = 0;
-  for (let i = 0; i < w * h; i++) {
-    if (keep.has(label[i])) {
-      md.data[i * 4 + 3] = 255;
-      const x = i % w, y = (i / w) | 0;
-      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
-    }
-  }
+  for (let i = 0; i < w * h; i++) if (keep.has(label[i])) md.data[i * 4 + 3] = 255;
   mctx.putImageData(md, 0, 0);
+  // 5. roztiahnutie masky na plnú veľkosť so zjemneným okrajom
+  const big = document.createElement('canvas');
+  big.width = canvas.width; big.height = canvas.height;
+  const b = big.getContext('2d');
+  b.filter = `blur(${Math.max(1, canvas.width / w * 0.7)}px)`;
+  b.drawImage(mask, 0, 0, big.width, big.height);
+  const bd = b.getImageData(0, 0, big.width, big.height).data;
+  const out = new Float32Array(big.width * big.height);
+  for (let i = 0; i < out.length; i++) out[i] = bd[i * 4 + 3] / 255;
+  return { mask: out, removed: true };
+}
 
-  // 5. zjemnenie okraja a orezanie
-  const out = document.createElement('canvas');
-  out.width = canvas.width; out.height = canvas.height;
-  const o = out.getContext('2d');
-  o.drawImage(canvas, 0, 0);
-  o.globalCompositeOperation = 'destination-in';
-  o.filter = `blur(${Math.max(1, canvas.width / w * 0.7)}px)`;
-  o.imageSmoothingEnabled = true;
-  o.drawImage(mask, 0, 0, out.width, out.height);
-  o.filter = 'none';
-  o.globalCompositeOperation = 'source-over';
-
-  const k = canvas.width / w, pad = 6;
-  const cx = Math.max(0, Math.floor(minX * k) - pad), cy = Math.max(0, Math.floor(minY * k) - pad);
-  const cw = Math.min(out.width - cx, Math.ceil((maxX - minX + 1) * k) + pad * 2);
-  const ch = Math.min(out.height - cy, Math.ceil((maxY - minY + 1) * k) + pad * 2);
+// Použije masku (0..1 pre každý pixel) na fotku a oreže ju na rozmer kúsku
+export function applyMask(canvas, mask) {
+  const W = canvas.width, H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(0, 0, W, H);
+  let minX = W, minY = H, maxX = -1, maxY = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    const a = mask[i];
+    img.data[i * 4 + 3] = Math.round(a * 255);
+    if (a > 0.1) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  if (maxX < 0) return canvas;
+  const pad = 6;
+  minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+  maxX = Math.min(W - 1, maxX + pad); maxY = Math.min(H - 1, maxY + pad);
+  const full = document.createElement('canvas');
+  full.width = W; full.height = H;
+  full.getContext('2d').putImageData(img, 0, 0);
   const crop = document.createElement('canvas');
-  crop.width = cw; crop.height = ch;
-  crop.getContext('2d').drawImage(out, cx, cy, cw, ch, 0, 0, cw, ch);
-  return { canvas: crop, removed: true };
+  crop.width = maxX - minX + 1; crop.height = maxY - minY + 1;
+  crop.getContext('2d').drawImage(full, minX, minY, crop.width, crop.height, 0, 0, crop.width, crop.height);
+  return crop;
 }
 
 // ---------- Hlavné farby ----------

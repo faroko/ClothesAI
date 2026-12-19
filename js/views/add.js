@@ -7,7 +7,9 @@
 import { store } from '../store.js';
 import { TYPES, CATEGORIES, STYLES, SEASONS, TYPE_BY_ID, defaultsForType } from '../taxonomy.js';
 import { nameColor } from '../colors.js';
-import { fileToCanvas, removeBackground, canvasToBlob, scaleCanvas, dominantColors } from '../imaging.js';
+import { fileToCanvas, removeBackground, applyMask, canvasToBlob, scaleCanvas, dominantColors } from '../imaging.js';
+import { segment, maskCoverage } from '../segment.js';
+import { editMask } from '../maskeditor.js';
 import { analyze } from '../recognition/index.js';
 import { esc, icon, imgURL, toast } from '../ui.js';
 
@@ -39,11 +41,12 @@ function draw(root) {
         <p class="small" style="width:100%;text-align:center;color:#cfd0d4;margin:6px 0 0">Tip: polož kúsok na jednofarebný podklad (posteľ, podlaha) a odfoť ho zhora.</p></div>`}
       ${st.frontUrl && st.removedFront ? `<span class="badge photo-badge">${icon('check', 14)} Pozadie odstránené</span>` : ''}
     </div>
-    ${st.busy ? '<div class="progress" aria-label="Spracúvam"><div></div></div><p class="small muted">Spracúvam fotku a rozpoznávam kúsok…</p>' : ''}
+    ${st.busy ? '<div class="progress" aria-label="Spracúvam"><div></div></div><p class="small muted">Vyrezávam kúsok a rozpoznávam ho… Prvýkrát to trvá dlhšie, sťahujú sa AI modely.</p>' : ''}
     ${st.frontUrl ? `<div class="row gap wrap" style="margin-top:10px">
       <label class="btn ghost small">${icon('camera', 18)} Odfotiť znova<input type="file" accept="image/*" capture="environment" data-photo="front" hidden></label>
       <label class="btn ghost small">${icon('image', 18)} Z galérie<input type="file" accept="image/*" data-photo="front" hidden></label>
-      ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${st.removeBg ? 'checked' : ''}> Odstrániť pozadie</label>` : ''}
+      ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${st.removeBg ? 'checked' : ''}> Odstrániť pozadie</label>
+      <button class="btn ghost small" id="fix" type="button">${icon('edit', 18)} Dočistiť ručne</button>` : ''}
     </div>` : ''}
 
     <h3>Fotka zozadu (nepovinné, pre 2D zobrazenie)</h3>
@@ -57,6 +60,16 @@ function draw(root) {
 
   root.querySelectorAll('[data-photo]').forEach((inp) => inp.addEventListener('change', (e) => onPhoto(root, e.target.files[0], inp.dataset.photo)));
   root.querySelector('#rb')?.addEventListener('change', async (e) => { st.removeBg = e.target.checked; await processFront(root, false); });
+  root.querySelector('#fix')?.addEventListener('click', async () => {
+    collect(root);
+    const m = await editMask(st.original, st.mask);
+    if (!m) return;
+    st.mask = m; st.removeBg = true; st.removedFront = true;
+    st.front = applyMask(st.original, m);
+    st.frontUrl = st.front.toDataURL('image/png');
+    st.item.colors = dominantColors(st.front);
+    draw(root);
+  });
   if (st.analyzed || st.editing) bindForm(root);
 }
 
@@ -120,8 +133,8 @@ async function onPhoto(root, file, which) {
   if (!file) return;
   if (which === 'back') {
     st.originalBack = await fileToCanvas(file);
-    const r = st.removeBg ? removeBackground(st.originalBack) : { canvas: st.originalBack };
-    st.back = r.canvas;
+    const m = st.removeBg ? await cutout(st.originalBack) : null;
+    st.back = m ? applyMask(st.originalBack, m) : st.originalBack;
     st.backUrl = st.back.toDataURL('image/png');
     collect(root); draw(root);
     return;
@@ -134,10 +147,11 @@ async function processFront(root, runAI) {
   collect(root);
   st.busy = true; draw(root);
   await new Promise((r) => setTimeout(r, 30)); // nech sa stihne prekresliť
-  const r = st.removeBg ? removeBackground(st.original) : { canvas: st.original, removed: false };
-  st.front = r.canvas; st.removedFront = r.removed;
+  st.mask = st.removeBg ? await cutout(st.original) : null;
+  st.front = st.mask ? applyMask(st.original, st.mask) : st.original;
+  st.removedFront = !!st.mask;
   st.frontUrl = st.front.toDataURL('image/png');
-  if (st.removeBg && !r.removed) toast('Pozadie sa nepodarilo odstrániť, nechávam celú fotku.');
+  if (st.removeBg && !st.mask) toast('Pozadie sa nepodarilo odstrániť. Skús „Dočistiť ručne“.');
   if (runAI && !st.editing) {
     const a = await analyze(st.front, store.settings.provider);
     st.candidates = a.candidates;
@@ -148,6 +162,18 @@ async function processFront(root, runAI) {
     st.item.colors = dominantColors(st.front);
   }
   st.busy = false; draw(root);
+}
+
+// Vyrezanie kúsku: najprv AI model, keď zlyhá (alebo nie je stiahnutý), záložná metóda podľa farby
+async function cutout(canvas) {
+  try {
+    const m = await segment(canvas);
+    const cov = maskCoverage(m);
+    if (cov > 0.02 && cov < 0.97) return m;
+  } catch (e) {
+    console.warn('AI vyrezanie nedostupné, použijem metódu podľa farby', e);
+  }
+  return removeBackground(canvas).mask;
 }
 
 async function save(root) {
