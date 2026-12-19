@@ -95,3 +95,19 @@ Vyrezanie kúsku robí `js/segment.js` (model U²-Net-p cez ONNX Runtime Web, 32
 1. V `js/recognition/cloud.js` doplniť volanie API (fotka → JSON s typom, farbami, štýlom, sezónou, formálnosťou).
 2. `available()` vráti `true`, keď je v Nastaveniach uložený API kľúč.
 3. Nič iné sa meniť nemusí: všetky spôsoby rozpoznávania majú rovnaké rozhranie (`recognize(canvas)`).
+
+## Proporcie v 2D zobrazení (`js/fit.js`)
+
+2D zobrazenie ukazuje len samotné kúsky, bez figuríny. Každý typ má pevnú mieru v % plochy 340×620:
+
+| Skupina | Pravidlo |
+|---|---|
+| Tričká, tielko, polo | rovnaká dĺžka (30 %), začínajú pri pleciach |
+| Svetre, mikiny | o kúsok dlhšie a širšie ako tričko (34–35 %) |
+| Bundy, kabáty | najširšie (62–84 % šírky) |
+| Nohavice | všetky rovnako dlhé (47 %), od pásu po členky |
+| Topánky | rovnaká dĺžka (36 % šírky), stoja na zemi |
+| Doplnky | pevná veľkosť a miesto (čiapka hore, rukavice pri ruke…) |
+
+Pri vyrezaní sa uloží pomer strán fotky (`item.fit.aspect`). Druhý rozmer sa z neho dopočíta a obmedzí na povolený rozsah.
+Po vyrezaní sa dá veľkosť doladiť posuvníkmi **Dĺžka** a **Šírka** (70–140 %, uložené v `item.fit.length` a `item.fit.width`). Náhľad ukazuje prerušovaným obrysom bežnú mieru.
