@@ -75,3 +75,13 @@ test('odporúčania čo dokúpiť', () => {
   assert.ok(gaps.length > 0);
   assert.ok(gaps.some((g) => g.cat === 'bottom' || g.cat === 'shoes'));
 });
+
+test('outfit má časti: tričko, nohavice, sveter/mikina, bunda, topánky', () => {
+  const w = [...wardrobe, mk('m1', 'mikina', '#8e8e93')];
+  const cold = generateOutfits(w, { temp: 3, occasion: 'casual' })[0];
+  const cats = cold.items.map((i) => i.cat);
+  for (const c of ['top', 'bottom', 'mid', 'outer', 'shoes']) assert.ok(cats.includes(c), 'chýba ' + c);
+  assert.equal(cats.filter((c) => c === 'mid').length, 1);
+  const warm = generateOutfits(w, { temp: 25, occasion: 'casual' });
+  assert.ok(warm.every((o) => !o.items.some((i) => i.cat === 'mid')));
+});

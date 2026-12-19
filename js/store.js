@@ -2,6 +2,7 @@
 import { db, uid } from './db.js';
 import { applyFeedback } from './engine.js';
 import { todayISO } from './ui.js';
+import { TYPE_BY_ID } from './taxonomy.js';
 
 export const store = {
   items: [],
@@ -18,6 +19,11 @@ export const store = {
     this.prefs = await db.getKV('prefs', { pairs: {}, items: {} });
     this.settings = { ...this.settings, ...(await db.getKV('settings', {})) };
     this.items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    // migrácia: kategória sa vždy odvodí od typu (napr. svetre a mikiny sa presunuli do vlastnej časti)
+    for (const it of this.items) {
+      const cat = TYPE_BY_ID[it.type]?.cat;
+      if (cat && it.cat !== cat) { it.cat = cat; await db.put('items', it); }
+    }
   },
 
   item(id) { return this.items.find((i) => i.id === id); },

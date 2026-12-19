@@ -1,21 +1,22 @@
 // Typy oblečenia a doplnkov. Čisté dáta, bez DOM – používa ich aj engine aj testy.
 
-// cat: hlavná kategória pre skladanie outfitu
-//   top = vrch, bottom = spodok, dress = šaty/overal (nahrádza vrch+spodok),
+// cat: hlavná kategória pre skladanie outfitu (časti outfitu v tomto poradí)
+//   top = tričko/košeľa, bottom = nohavice/sukňa, mid = sveter alebo mikina, dress = šaty/overal (nahrádza vrch+spodok),
 //   outer = vrchná vrstva, shoes = obuv, accessory = doplnok
 // role (len doplnky): warm = proti zime, jewelry = šperky, hair = do vlasov, other = ostatné
 // warmth: 0–3, ako veľmi kúsok hreje (pomáha pri odhade teploty)
 export const TYPES = [
-  // vrch
+  // vrch (tričko, košeľa…)
   { id: 'tricko', label: 'Tričko', cat: 'top', warmth: 0, temp: [15, 40], formality: 1 },
   { id: 'tielko', label: 'Tielko / top', cat: 'top', warmth: 0, temp: [20, 40], formality: 1 },
   { id: 'kosela', label: 'Košeľa', cat: 'top', warmth: 1, temp: [10, 30], formality: 3 },
   { id: 'bluzka', label: 'Blúzka', cat: 'top', warmth: 1, temp: [12, 32], formality: 3 },
   { id: 'polo', label: 'Polokošeľa', cat: 'top', warmth: 0, temp: [16, 35], formality: 2 },
-  { id: 'rolak', label: 'Rolák', cat: 'top', warmth: 2, temp: [-10, 14], formality: 2 },
-  { id: 'sveter', label: 'Sveter', cat: 'top', warmth: 2, temp: [-15, 14], formality: 2 },
-  { id: 'mikina', label: 'Mikina', cat: 'top', warmth: 2, temp: [-5, 17], formality: 1 },
-  { id: 'kardigan', label: 'Kardigán', cat: 'top', warmth: 1, temp: [5, 20], formality: 2 },
+  // stredná vrstva: sveter alebo mikina
+  { id: 'rolak', label: 'Rolák', cat: 'mid', warmth: 2, temp: [-10, 14], formality: 2 },
+  { id: 'sveter', label: 'Sveter', cat: 'mid', warmth: 2, temp: [-15, 14], formality: 2 },
+  { id: 'mikina', label: 'Mikina', cat: 'mid', warmth: 2, temp: [-5, 17], formality: 1 },
+  { id: 'kardigan', label: 'Kardigán', cat: 'mid', warmth: 1, temp: [5, 20], formality: 2 },
   // spodok
   { id: 'rifle', label: 'Rifle', cat: 'bottom', warmth: 1, temp: [-15, 26], formality: 2 },
   { id: 'nohavice', label: 'Nohavice', cat: 'bottom', warmth: 1, temp: [-10, 26], formality: 3 },
@@ -59,13 +60,17 @@ export const TYPES = [
 export const TYPE_BY_ID = Object.fromEntries(TYPES.map((t) => [t.id, t]));
 
 export const CATEGORIES = [
-  { id: 'top', label: 'Tričká a vrchy' },
-  { id: 'bottom', label: 'Nohavice a sukne' },
-  { id: 'dress', label: 'Šaty a overaly' },
-  { id: 'outer', label: 'Bundy a kabáty' },
-  { id: 'shoes', label: 'Obuv' },
-  { id: 'accessory', label: 'Doplnky' },
+  { id: 'top', label: 'Tričká a košele', slot: 'Tričko' },
+  { id: 'bottom', label: 'Nohavice a sukne', slot: 'Nohavice' },
+  { id: 'mid', label: 'Svetre a mikiny', slot: 'Sveter / mikina' },
+  { id: 'outer', label: 'Bundy a kabáty', slot: 'Bunda' },
+  { id: 'shoes', label: 'Topánky', slot: 'Topánky' },
+  { id: 'accessory', label: 'Doplnky', slot: 'Doplnky' },
+  { id: 'dress', label: 'Šaty a overaly', slot: 'Šaty' },
 ];
+export const SLOT_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.slot]));
+// poradie častí outfitu pri zobrazení
+export const CAT_ORDER = ['top', 'dress', 'bottom', 'mid', 'outer', 'shoes', 'accessory'];
 export const CAT_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
 
 export const STYLES = [

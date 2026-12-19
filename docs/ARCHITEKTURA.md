@@ -8,17 +8,17 @@ Takto postupuje `js/engine.js`, keď ti skladá outfit na dnes (aj pre týždenn
 flowchart TD
     S([Otvoríš appku]) --> K[1. Kontext: počasie z Open-Meteo<br/>alebo ručne zadaná teplota, príležitosť]
     K --> T{2. Aká je teplota?}
-    T -- "pod 5 °C" --> T1[Vrchná vrstva povinná<br/>+ čiapka, šál, rukavice]
-    T -- "5 – 12 °C" --> T2[Vrchná vrstva povinná]
-    T -- "12 – 18 °C alebo dážď" --> T3[Vrchná vrstva voliteľná]
-    T -- "nad 18 °C" --> T4[Bez vrchnej vrstvy]
+    T -- "pod 5 °C" --> T1[Sveter/mikina + bunda povinné<br/>+ čiapka, šál, rukavice]
+    T -- "5 – 12 °C" --> T2[Sveter/mikina + bunda povinné]
+    T -- "12 – 18 °C alebo dážď" --> T3[Sveter/mikina a bunda voliteľné]
+    T -- "nad 18 °C" --> T4[Len tričko, bez vrstiev]
     T1 & T2 & T3 & T4 --> P{3. Aká je príležitosť?}
     P -- Voľno --> P1[formálnosť 1–3, casual/street]
     P -- "Práca / stretnutie" --> P2[formálnosť 3–5, pracovný/elegantný]
     P -- "Šport / výlet" --> P3[formálnosť 1–2, športový]
     P -- "Večer von" --> P4[formálnosť 3–5, elegantný]
     P1 & P2 & P3 & P4 --> F[4. Filter šatníka:<br/>sedí teplota ±3 °C, formálnosť,<br/>nie je v práčke, nebol nosený včera]
-    F --> C[5. Kombinácie: vrch + spodok alebo šaty,<br/>obuv, vrstva, doplnky]
+    F --> C[5. Kombinácie po častiach: tričko + nohavice alebo šaty,<br/>sveter/mikina, bunda, topánky, doplnky]
     C --> B[6. Bodovanie: farby ladia, štýl sedí,<br/>teplo/zima, dážď, tvoje lajky,<br/>ako dlho kúsok ležal v skrini]
     B --> N[7. Najlepší návrh + dôvody]
     N --> Q{8. Páči sa ti?}
@@ -28,7 +28,11 @@ flowchart TD
     D --> N
 ```
 
-### Ako sa hodnotia farby (`js/colors.js`)
+### Časti outfitu
+
+Outfit sa vždy skladá a zobrazuje v tomto poradí: **tričko → nohavice → sveter alebo mikina → bunda → topánky → doplnky** (doplnkov môže byť viac). Namiesto trička a nohavíc môžu byť šaty.
+
+## Ako sa hodnotia farby (`js/colors.js`)
 
 - Neutrálne farby (čierna, biela, sivá, béžová, tmavomodrá, džínsová, hnedá, khaki…) ladia so všetkým.
 - **1 výrazná farba** na neutrálnom základe = najlepšie skóre.

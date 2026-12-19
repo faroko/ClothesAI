@@ -4,7 +4,8 @@
 //   2. vetva podľa teploty  -> či treba vrchnú vrstvu a zimné doplnky
 //   3. vetva podľa príležitosti -> rozsah formálnosti a štýly
 //   4. filter šatníka (sezóna/teplota, formálnosť, nie v práčke, nie nosené včera)
-//   5. skladanie kombinácií (vrch+spodok alebo šaty, obuv, vrstva, doplnky)
+//   5. skladanie kombinácií: tričko + nohavice (alebo šaty), sveter/mikina,
+//      bunda, topánky, doplnky (môže ich byť viac)
 //   6. bodovanie (farby, štýl, tvoje lajky, ako dlho kúsok ležal)
 //   7. zoradenie a vrátenie najlepších návrhov aj s dôvodmi
 // Žiadny DOM – dá sa testovať v Node.
@@ -34,8 +35,8 @@ export function fitsContext(item, ctx, { strictFresh = true, layering = false } 
   if (item.status === 'laundry') return false;
   const t = ctx.temp;
   // tolerancia 3 °C na každú stranu, nech nie je appka príliš prísna;
-  // ľahší vrch sa dá v zime nosiť pod bundu/kabát (layering), preto mu povolíme o 10 °C viac
-  const lower = (item.tempMin ?? -50) - 3 - (layering && item.cat === 'top' ? 10 : 0);
+  // tričko sa dá v zime nosiť pod sveter/bundu (vrstvenie), preto mu povolíme o 25 °C menej
+  const lower = (item.tempMin ?? -50) - 3 - (layering && item.cat === 'top' ? 25 : 0);
   if (t < lower || t > (item.tempMax ?? 50) + 3) return false;
   const occ = OCCASION_BY_ID[ctx.occasion] || OCCASION_BY_ID.casual;
   const f = item.formality ?? 2;
@@ -67,15 +68,20 @@ function topN(list, n, ctx, prefs) {
     .map((x) => x.it);
 }
 
-// Krok 2 + 5: aké sloty outfit potrebuje
+// Krok 2 + 5: aké časti outfit potrebuje
+//   sveter/mikina: pod 10 °C povinne, 10–18 °C voliteľne, nad 18 °C nie
+//   bunda:         pod 12 °C povinne, 12–18 °C alebo dážď voliteľne, inak nie
 export function slotsForTemp(temp, rain) {
   const band = tempBand(temp);
   return {
     band,
+    mid: temp < 10 ? 'required' : temp <= 18 ? 'optional' : 'none',
     outer: temp < 12 ? 'required' : temp <= 18 || rain ? 'optional' : 'none',
     warmAccessories: temp < 5,
   };
 }
+
+const options = (mode, list) => (mode === 'required' ? (list.length ? list : [null]) : mode === 'optional' ? [null, ...list] : [null]);
 
 // Krok 6: bodovanie celej kombinácie
 export function scoreOutfit(items, ctx, prefs = {}) {
@@ -140,7 +146,7 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
   const exclude = new Set(opts.excludeKeys || []);
   const banned = new Set(opts.bannedItemIds || []);
 
-  const layering = c.temp < 15 && wardrobe.some((i) => i.cat === 'outer' && fitsContext(i, c, { strictFresh: false }));
+  const layering = c.temp < 18 && wardrobe.some((i) => (i.cat === 'outer' || i.cat === 'mid') && fitsContext(i, c, { strictFresh: false }));
   let pool = wardrobe.filter((i) => !banned.has(i.id) && fitsContext(i, c, { layering }));
   // ak by po filtrovaní nezostalo dosť vecí, povolíme aj včera nosené
   const by = (list, cat) => list.filter((i) => i.cat === cat);
@@ -155,6 +161,7 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
   const dresses = topN(by(pool, 'dress'), N, c, prefs);
   const shoes = topN(by(pool, 'shoes'), N, c, prefs);
   const outers = topN(by(pool, 'outer'), 4, c, prefs);
+  const mids = topN(by(pool, 'mid'), 4, c, prefs);
   const acc = by(pool, 'accessory');
 
   const bases = [];
@@ -162,20 +169,26 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
   for (const d of dresses) bases.push([d]);
   if (bases.length === 0 || shoes.length === 0) return [];
 
-  const outerOptions = slots.outer === 'required' ? (outers.length ? outers : [null])
-    : slots.outer === 'optional' ? [null, ...outers] : [null];
+  const outerOptions = options(slots.outer, outers);
+  const midOptions = options(slots.mid, mids);
 
   const results = [];
   for (const base of bases) {
     for (const sh of shoes) {
-      for (const o of outerOptions) {
-        const items = [...base, sh];
-        if (o) items.push(o);
-        const withAcc = [...items, ...pickAccessories(items, acc, c, slots, prefs)];
-        const key = withAcc.map((i) => i.id).sort().join(',');
-        if (exclude.has(key)) continue;
-        const { score, reasons } = scoreOutfit(withAcc, c, prefs);
-        results.push({ items: withAcc, score, reasons, key });
+      for (const m of midOptions) {
+        // sveter/mikina sa nosí cez tričko, nie cez šaty
+        if (m && base.length === 1 && base[0].cat === 'dress' && m.type !== 'kardigan') continue;
+        for (const o of outerOptions) {
+          const items = [...base];
+          if (m) items.push(m);
+          if (o) items.push(o);
+          items.push(sh);
+          const withAcc = [...items, ...pickAccessories(items, acc, c, slots, prefs)];
+          const key = withAcc.map((i) => i.id).sort().join(',');
+          if (exclude.has(key)) continue;
+          const { score, reasons } = scoreOutfit(withAcc, c, prefs);
+          results.push({ items: withAcc, score, reasons, key });
+        }
       }
     }
   }
@@ -257,7 +270,7 @@ export function planWeek(wardrobe, days, prefs = {}, occasionFor = () => 'casual
     let res = generateOutfits(wardrobe, { temp: d.temp, rain: d.rain, occasion: occasionFor(d), now: d.time }, prefs, { count: 1, bannedItemIds: banned });
     if (!res.length) res = generateOutfits(wardrobe, { temp: d.temp, rain: d.rain, occasion: occasionFor(d), now: d.time }, prefs, { count: 1 });
     const o = res[0] || null;
-    if (o) for (const i of o.items) if (i.cat !== 'accessory' && i.cat !== 'shoes' && i.cat !== 'outer') usedCount.set(i.id, (usedCount.get(i.id) || 0) + 1);
+    if (o) for (const i of o.items) if (i.cat !== 'accessory' && i.cat !== 'shoes' && i.cat !== 'outer' && i.cat !== 'mid') usedCount.set(i.id, (usedCount.get(i.id) || 0) + 1);
     plan.push({ date: d.date, temp: d.temp, rain: d.rain, outfit: o ? { ids: o.items.map((i) => i.id), reasons: o.reasons, match: o.match } : null });
   }
   return plan;

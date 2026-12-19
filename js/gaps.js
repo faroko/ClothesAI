@@ -9,8 +9,8 @@ import { TYPE_BY_ID, CAT_LABEL, defaultsForType } from './taxonomy.js';
 import { harmony, nameColor } from './colors.js';
 
 const NEUTRALS = ['#1c1c1e', '#f7f7f5', '#d6c3a1', '#1f2a44', '#8e8e93'];
-const CANDIDATE_TYPE = { top: 'tricko', bottom: 'nohavice', shoes: 'tenisky', outer: 'bunda' };
-const PARTNERS = { top: ['bottom', 'shoes', 'outer'], bottom: ['top', 'shoes', 'outer'], shoes: ['top', 'bottom', 'dress'], outer: ['top', 'bottom', 'dress'] };
+const CANDIDATE_TYPE = { top: 'tricko', bottom: 'nohavice', mid: 'sveter', shoes: 'tenisky', outer: 'bunda' };
+const PARTNERS = { top: ['bottom', 'mid', 'outer'], bottom: ['top', 'mid', 'shoes'], mid: ['top', 'bottom', 'outer'], shoes: ['top', 'bottom', 'dress'], outer: ['top', 'mid', 'bottom', 'dress'] };
 
 export function findGaps(wardrobe) {
   const out = [];
@@ -23,6 +23,8 @@ export function findGaps(wardrobe) {
     out.push({ cat: 'top', type: 'tricko', title: 'Tričko alebo košeľa', why: 'Bez vrchného kúsku sa nedá poskladať žiadny outfit.', priority: 10 });
   if (count('shoes') === 0)
     out.push({ cat: 'shoes', type: 'tenisky', title: 'Obuv', why: 'Do outfitu vždy patrí obuv. Zatiaľ žiadnu nemáš nafotenú.', priority: 9 });
+  if (count('mid') === 0)
+    out.push({ cat: 'mid', type: 'sveter', title: 'Sveter alebo mikina', why: 'Pod 10 °C appka dáva cez tričko sveter alebo mikinu. Zatiaľ žiadny nemáš.', priority: 8 });
   if (!has((i) => i.cat === 'outer' && (i.tempMin ?? 50) <= 0))
     out.push({ cat: 'outer', type: 'zimna-bunda', title: 'Zimná bunda alebo kabát', why: 'Pod 5 °C appka vyžaduje vrchnú vrstvu. Zatiaľ nemáš žiadnu na mráz.', priority: 7 });
   if (!has((i) => i.cat === 'shoes' && (i.tempMin ?? 50) <= 0))

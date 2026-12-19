@@ -1,5 +1,5 @@
 // Pomocné funkcie pre používateľské rozhranie
-import { TYPE_BY_ID } from './taxonomy.js';
+import { TYPE_BY_ID, SLOT_LABEL, CAT_ORDER } from './taxonomy.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -75,12 +75,17 @@ export function todayISO(offset = 0) {
 }
 
 // Mriežka kúskov outfitu
+// Outfit rozdelený na časti: tričko, nohavice, sveter/mikina, bunda, topánky, doplnky
+export function sortOutfit(items) {
+  return [...items].sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat));
+}
 export function outfitGrid(items, { small = false } = {}) {
-  const main = items.filter((i) => i.cat !== 'accessory');
-  const acc = items.filter((i) => i.cat === 'accessory');
+  const sorted = sortOutfit(items);
+  const main = sorted.filter((i) => i.cat !== 'accessory');
+  const acc = sorted.filter((i) => i.cat === 'accessory');
   return `<div class="outfit-grid ${small ? 'small' : ''}">${main.map((i) => `
-    <a class="tile" href="#/item/${i.id}">${itemImg(i, { cls: 'tile-img' })}<span class="tile-label">${esc(itemName(i))}</span></a>`).join('')}</div>
-    ${acc.length ? `<div class="acc-row">${acc.map((i) => `<a class="acc" href="#/item/${i.id}" title="${esc(itemName(i))}">${itemImg(i)}<span>${esc(itemName(i))}</span></a>`).join('')}</div>` : ''}`;
+    <a class="tile" href="#/kusok/${i.id}"><span class="tile-slot">${esc(SLOT_LABEL[i.cat] || '')}</span>${itemImg(i, { cls: 'tile-img' })}<span class="tile-label">${esc(itemName(i))}</span></a>`).join('')}</div>
+    ${acc.length ? `${small ? '' : '<div class="tile-slot" style="margin-top:12px">Doplnky</div>'}<div class="acc-row">${acc.map((i) => `<a class="acc" href="#/kusok/${i.id}" title="${esc(itemName(i))}">${itemImg(i)}<span>${esc(itemName(i))}</span></a>`).join('')}</div>` : ''}`;
 }
 
 export function chips(list) {
