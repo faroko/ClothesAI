@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateOutfits, applyFeedback, planWeek, tempBand } from '../js/engine.js';
+import { harmony, nameColor } from '../js/colors.js';
+import { defaultsForType } from '../js/taxonomy.js';
+import { findGaps } from '../js/gaps.js';
+
+const mk = (id, type, color, extra = {}) => ({ id, ...defaultsForType(type), colors: [color], status: 'clean', ...extra });
+
+const wardrobe = [
+  mk('t1', 'tricko', '#f7f7f5'), mk('t2', 'sveter', '#8e8e93'), mk('t3', 'kosela', '#a9c8ea'),
+  mk('b1', 'rifle', '#3f5a85'), mk('b2', 'nohavice', '#1c1c1e'),
+  mk('s1', 'tenisky', '#f7f7f5'), mk('s2', 'cizmy', '#7a5134'), mk('s3', 'poltopanky', '#1c1c1e'),
+  mk('o1', 'kabat', '#d6c3a1'), mk('o2', 'bunda', '#2f8f4e'),
+  mk('a1', 'ciapka', '#8e8e93'), mk('a2', 'sal', '#d0312d'), mk('a3', 'rukavice', '#1c1c1e'),
+  mk('a4', 'nahrdelnik', '#c8a951'),
+];
+
+test('teplotné pásma', () => {
+  assert.equal(tempBand(-2), 'cold');
+  assert.equal(tempBand(10), 'mild');
+  assert.equal(tempBand(25), 'warm');
+});
+
+test('v zime pridá kabát a zimné doplnky', () => {
+  const res = generateOutfits(wardrobe, { temp: 0, occasion: 'casual' });
+  assert.ok(res.length > 0);
+  const best = res[0];
+  const cats = best.items.map((i) => i.cat);
+  assert.ok(cats.includes('outer'), 'chýba vrchná vrstva');
+  assert.ok(best.items.some((i) => i.type === 'ciapka'), 'chýba čiapka');
+  assert.ok(best.items.some((i) => i.type === 'cizmy' || i.type === 'poltopanky' || i.type === 'tenisky'));
+  assert.ok(!best.items.some((i) => i.type === 'tricko' && cats.filter((c) => c === 'top').length > 1));
+});
+
+test('v teple nepridá kabát ani čiapku', () => {
+  const res = generateOutfits(wardrobe, { temp: 24, occasion: 'casual' });
+  assert.ok(res.length > 0);
+  for (const o of res) {
+    assert.ok(!o.items.some((i) => i.type === 'kabat'));
+    assert.ok(!o.items.some((i) => i.type === 'ciapka'));
+  }
+});
+
+test('kúsky v práčke sa nenavrhujú', () => {
+  const w = wardrobe.map((i) => (i.id === 'b1' ? { ...i, status: 'laundry' } : i));
+  const res = generateOutfits(w, { temp: 10, occasion: 'casual' }, {}, { count: 50 });
+  assert.ok(res.every((o) => !o.items.some((i) => i.id === 'b1')));
+});
+
+test('nepáči sa mi zníži poradie kombinácie', () => {
+  const ctx = { temp: 10, occasion: 'casual', now: Date.now() };
+  const first = generateOutfits(wardrobe, ctx)[0];
+  let prefs = {};
+  for (let i = 0; i < 3; i++) prefs = applyFeedback(prefs, first.items, -1);
+  const again = generateOutfits(wardrobe, ctx, prefs)[0];
+  assert.notEqual(again.key, first.key);
+});
+
+test('farebná harmónia', () => {
+  assert.ok(harmony(['#1c1c1e', '#f7f7f5']).score > 0);
+  assert.ok(harmony(['#d0312d', '#2f6fd6', '#f2c94c', '#2f8f4e']).score < 0);
+  assert.equal(nameColor('#000000').name, 'čierna');
+});
+
+test('týždenný plán má 7 dní', () => {
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-2${i}`, temp: 3 + i, rain: false, time: Date.now() + i * 864e5 }));
+  const plan = planWeek(wardrobe, days);
+  assert.equal(plan.length, 7);
+  assert.ok(plan.every((d) => d.outfit));
+});
+
+test('odporúčania čo dokúpiť', () => {
+  const gaps = findGaps([mk('t1', 'tricko', '#d0312d')]);
+  assert.ok(gaps.length > 0);
+  assert.ok(gaps.some((g) => g.cat === 'bottom' || g.cat === 'shoes'));
+});

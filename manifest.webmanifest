@@ -1,0 +1,21 @@
+{
+  "name": "ClothesAI",
+  "short_name": "ClothesAI",
+  "description": "Z nafoteného oblečenia ti poskladá outfit podľa počasia.",
+  "lang": "sk",
+  "start_url": "./#/dnes",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F3EE",
+  "theme_color": "#F5F3EE",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pridať kúsok", "url": "./#/pridat" },
+    { "name": "Šatník", "url": "./#/satnik" }
+  ]
+}

@@ -1,0 +1,171 @@
+// Obrazovka „Pridať / upraviť kúsok“
+// Postup pri novom kúsku:
+//  1. odfotíš alebo vyberieš fotku
+//  2. fotka sa zmenší a (ak je zapnuté) odstráni sa pozadie
+//  3. offline AI odhadne typ, farby, sezónu, štýl a formálnosť
+//  4. ty to skontroluješ, prípadne opravíš, a uložíš
+import { store } from '../store.js';
+import { TYPES, CATEGORIES, STYLES, SEASONS, TYPE_BY_ID, defaultsForType } from '../taxonomy.js';
+import { nameColor } from '../colors.js';
+import { fileToCanvas, removeBackground, canvasToBlob, scaleCanvas, dominantColors } from '../imaging.js';
+import { analyze } from '../recognition/index.js';
+import { esc, icon, imgURL, toast } from '../ui.js';
+
+let st = null;
+
+export async function render(root, params) {
+  const editing = params.id ? store.item(params.id) : null;
+  st = {
+    editing,
+    item: editing ? structuredClone({ ...editing, imgFront: null, imgBack: null, thumb: null }) : { ...defaultsForType('tricko'), colors: ['#8e8e93'] },
+    front: null, back: null, original: null, originalBack: null,
+    frontUrl: editing ? imgURL(editing.imgFront) : '', backUrl: editing ? imgURL(editing.imgBack) : '',
+    removeBg: store.settings.removeBg !== false,
+    candidates: [], busy: false, analyzed: !!editing,
+  };
+  draw(root);
+  window.scrollTo(0, 0);
+}
+
+function draw(root) {
+  const it = st.item;
+  root.innerHTML = `<div class="page">
+    <div class="back-head"><a class="icon-btn" href="${st.editing ? '#/kusok/' + st.editing.id : '#/satnik'}" aria-label="Späť">${icon('back')}</a><h1>${st.editing ? 'Upraviť kúsok' : 'Nový kúsok'}</h1></div>
+
+    <div class="photo-box ${st.frontUrl && st.removeBg ? 'checker' : ''}">
+      ${st.frontUrl ? `<img src="${st.frontUrl}" alt="Fotka kúsku">` : `<div class="ph-actions">
+        <label class="btn dark" style="border-color:#6E7078">${icon('camera')} Odfotiť<input type="file" accept="image/*" capture="environment" data-photo="front" hidden></label>
+        <label class="btn dark" style="border-color:#6E7078">${icon('image')} Z galérie<input type="file" accept="image/*" data-photo="front" hidden></label>
+        <p class="small" style="width:100%;text-align:center;color:#cfd0d4;margin:6px 0 0">Tip: polož kúsok na jednofarebný podklad (posteľ, podlaha) a odfoť ho zhora.</p></div>`}
+      ${st.frontUrl && st.removedFront ? `<span class="badge photo-badge">${icon('check', 14)} Pozadie odstránené</span>` : ''}
+    </div>
+    ${st.busy ? '<div class="progress" aria-label="Spracúvam"><div></div></div><p class="small muted">Spracúvam fotku a rozpoznávam kúsok…</p>' : ''}
+    ${st.frontUrl ? `<div class="row gap wrap" style="margin-top:10px">
+      <label class="btn ghost small">${icon('camera', 18)} Odfotiť znova<input type="file" accept="image/*" capture="environment" data-photo="front" hidden></label>
+      <label class="btn ghost small">${icon('image', 18)} Z galérie<input type="file" accept="image/*" data-photo="front" hidden></label>
+      ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${st.removeBg ? 'checked' : ''}> Odstrániť pozadie</label>` : ''}
+    </div>` : ''}
+
+    <h3>Fotka zozadu (nepovinné, pre 2D zobrazenie)</h3>
+    <div class="row gap">
+      ${st.backUrl ? `<img src="${st.backUrl}" alt="Fotka zozadu" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px">` : ''}
+      <label class="btn ghost small">${icon('flip', 18)} ${st.backUrl ? 'Zmeniť' : 'Pridať'} zadnú fotku<input type="file" accept="image/*" capture="environment" data-photo="back" hidden></label>
+    </div>
+
+    ${st.analyzed || st.editing ? form(it) : ''}
+  </div>`;
+
+  root.querySelectorAll('[data-photo]').forEach((inp) => inp.addEventListener('change', (e) => onPhoto(root, e.target.files[0], inp.dataset.photo)));
+  root.querySelector('#rb')?.addEventListener('change', async (e) => { st.removeBg = e.target.checked; await processFront(root, false); });
+  if (st.analyzed || st.editing) bindForm(root);
+}
+
+function form(it) {
+  const t = TYPE_BY_ID[it.type];
+  return `
+    <div class="ai-note">${icon('spark', 18)} ${st.editing ? 'Vlastnosti kúsku' : 'AI rozpoznala – skontroluj a uprav'}</div>
+    ${st.candidates.length > 1 ? `<div class="chips" style="margin-bottom:10px">${st.candidates.slice(0, 4).map((c) => `<button class="pill" data-cand="${c.type}" aria-pressed="${c.type === it.type}">${esc(TYPE_BY_ID[c.type].label)} ${Math.round(c.p * 100)} %</button>`).join('')}</div>` : ''}
+    <form class="form" id="f">
+      <div class="field"><label for="type">Typ</label>
+        <select id="type">${CATEGORIES.map((c) => `<optgroup label="${esc(c.label)}">${TYPES.filter((x) => x.cat === c.id).map((x) => `<option value="${x.id}" ${x.id === it.type ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      <div class="field"><label for="name">Názov (nepovinné)</label><input id="name" type="text" value="${esc(it.name || '')}" placeholder="${esc(t?.label || '')}"></div>
+      <div class="field"><span class="label">Farby (prvá je hlavná)</span>
+        <div class="swatches">${(it.colors || []).map((c, i) => `<span class="swatch" style="background:${c}" title="${esc(nameColor(c).name)}"><input type="color" value="${c}" data-ci="${i}" aria-label="Farba ${i + 1}: ${esc(nameColor(c).name)}"></span>`).join('')}
+          <span class="small">${esc((it.colors || []).map((c) => nameColor(c).name).join(', '))}</span>
+          ${(it.colors || []).length < 3 ? '<button type="button" class="link-btn" id="addc">+ farba</button>' : ''}
+          ${(it.colors || []).length > 1 ? '<button type="button" class="link-btn" id="delc">– farba</button>' : ''}</div></div>
+      <div class="field"><span class="label">Sezóna</span><div class="toggle-group">${SEASONS.map((s) => `<label><input type="checkbox" name="season" value="${s.id}" ${it.seasons?.includes(s.id) ? 'checked' : ''}>${s.label}</label>`).join('')}</div></div>
+      <div class="field"><span class="label">Štýl</span><div class="toggle-group">${STYLES.map((s) => `<label><input type="checkbox" name="style" value="${s.id}" ${it.styles?.includes(s.id) ? 'checked' : ''}>${s.label}</label>`).join('')}</div></div>
+      <div class="field"><label for="form">Formálnosť: <b id="fv">${it.formality}</b> z 5 <span class="muted">(1 = športové, 5 = oblek)</span></label><input id="form" type="range" min="1" max="5" value="${it.formality}" style="width:100%"></div>
+      <div class="field"><span class="label">Hodí sa na teploty (°C)</span><div class="range-row"><input id="tmin" type="number" value="${it.tempMin}" aria-label="Od"> – <input id="tmax" type="number" value="${it.tempMax}" aria-label="Do"></div></div>
+      <div class="field"><label class="row gap" style="margin:0"><input type="checkbox" id="wp" ${it.waterproof ? 'checked' : ''}> Nepremokavé</label></div>
+      <div class="field"><label for="price">Cena v € (nepovinné, pre štatistiku „cena za nosenie“)</label><input id="price" type="number" inputmode="decimal" value="${it.price ?? ''}"></div>
+      <div class="field"><label for="brand">Značka / poznámka</label><input id="brand" type="text" value="${esc(it.brand || '')}"></div>
+    </form>
+    <button class="btn primary block" id="save" style="margin-top:16px" ${st.busy ? 'disabled' : ''}>${st.editing ? 'Uložiť zmeny' : 'Uložiť do šatníka'}</button>`;
+}
+
+function bindForm(root) {
+  const it = st.item;
+  const $ = (s) => root.querySelector(s);
+  $('#type').addEventListener('change', (e) => { applyType(e.target.value); draw(root); });
+  root.querySelectorAll('[data-cand]').forEach((b) => b.addEventListener('click', () => { applyType(b.dataset.cand); draw(root); }));
+  root.querySelectorAll('[data-ci]').forEach((inp) => inp.addEventListener('change', (e) => { it.colors[+inp.dataset.ci] = e.target.value; collect(root); draw(root); }));
+  $('#addc')?.addEventListener('click', () => { collect(root); it.colors.push('#1c1c1e'); draw(root); });
+  $('#delc')?.addEventListener('click', () => { collect(root); it.colors.pop(); draw(root); });
+  $('#form').addEventListener('input', (e) => { $('#fv').textContent = e.target.value; });
+  $('#save').addEventListener('click', () => save(root));
+}
+
+function applyType(typeId) {
+  const keep = { name: st.item.name, colors: st.item.colors, price: st.item.price, brand: st.item.brand };
+  st.item = { ...st.item, ...defaultsForType(typeId), ...keep };
+}
+
+function collect(root) {
+  const $ = (s) => root.querySelector(s);
+  if (!$('#f')) return;
+  const it = st.item;
+  it.name = $('#name').value.trim();
+  it.seasons = [...root.querySelectorAll('[name=season]:checked')].map((x) => x.value);
+  it.styles = [...root.querySelectorAll('[name=style]:checked')].map((x) => x.value);
+  it.formality = +$('#form').value;
+  it.tempMin = +$('#tmin').value; it.tempMax = +$('#tmax').value;
+  it.waterproof = $('#wp').checked;
+  it.price = $('#price').value ? +$('#price').value : null;
+  it.brand = $('#brand').value.trim();
+}
+
+async function onPhoto(root, file, which) {
+  if (!file) return;
+  if (which === 'back') {
+    st.originalBack = await fileToCanvas(file);
+    const r = st.removeBg ? removeBackground(st.originalBack) : { canvas: st.originalBack };
+    st.back = r.canvas;
+    st.backUrl = st.back.toDataURL('image/png');
+    collect(root); draw(root);
+    return;
+  }
+  st.original = await fileToCanvas(file);
+  await processFront(root, true);
+}
+
+async function processFront(root, runAI) {
+  collect(root);
+  st.busy = true; draw(root);
+  await new Promise((r) => setTimeout(r, 30)); // nech sa stihne prekresliť
+  const r = st.removeBg ? removeBackground(st.original) : { canvas: st.original, removed: false };
+  st.front = r.canvas; st.removedFront = r.removed;
+  st.frontUrl = st.front.toDataURL('image/png');
+  if (st.removeBg && !r.removed) toast('Pozadie sa nepodarilo odstrániť, nechávam celú fotku.');
+  if (runAI && !st.editing) {
+    const a = await analyze(st.front, store.settings.provider);
+    st.candidates = a.candidates;
+    const { candidates, confidence, provider, ...props } = a;
+    st.item = { ...st.item, ...props };
+    st.analyzed = true;
+  } else if (runAI && st.editing) {
+    st.item.colors = dominantColors(st.front);
+  }
+  st.busy = false; draw(root);
+}
+
+async function save(root) {
+  collect(root);
+  if (!st.front && !st.editing) { toast('Najprv pridaj fotku.'); return; }
+  const btn = root.querySelector('#save'); btn.disabled = true; btn.textContent = 'Ukladám…';
+  const base = st.editing || {};
+  const item = { ...base, ...st.item, cat: TYPE_BY_ID[st.item.type].cat };
+  // pôvodné fotky ponecháme, ak sa nemenili
+  item.imgFront = base.imgFront; item.thumb = base.thumb; item.imgBack = base.imgBack;
+  if (st.front) {
+    item.imgFront = await canvasToBlob(scaleCanvas(st.front, 900));
+    item.thumb = await canvasToBlob(scaleCanvas(st.front, 300), 'image/webp', 0.8);
+  }
+  if (st.back) item.imgBack = await canvasToBlob(scaleCanvas(st.back, 900));
+  delete item.candidates;
+  await store.saveItem(item);
+  toast(st.editing ? 'Zmeny uložené' : 'Uložené do šatníka');
+  if (st.editing) location.hash = '#/kusok/' + item.id;
+  else render(root, { query: new URLSearchParams() }); // pripravené na ďalší kúsok
+}

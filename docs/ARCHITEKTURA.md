@@ -1,0 +1,89 @@
+# Ako ClothesAI funguje
+
+## Strom rozhodnutí pri výbere outfitu
+
+Takto postupuje `js/engine.js`, keď ti skladá outfit na dnes (aj pre týždenný plán a balenie na cestu).
+
+```mermaid
+flowchart TD
+    S([Otvoríš appku]) --> K[1. Kontext: počasie z Open-Meteo<br/>alebo ručne zadaná teplota, príležitosť]
+    K --> T{2. Aká je teplota?}
+    T -- "pod 5 °C" --> T1[Vrchná vrstva povinná<br/>+ čiapka, šál, rukavice]
+    T -- "5 – 12 °C" --> T2[Vrchná vrstva povinná]
+    T -- "12 – 18 °C alebo dážď" --> T3[Vrchná vrstva voliteľná]
+    T -- "nad 18 °C" --> T4[Bez vrchnej vrstvy]
+    T1 & T2 & T3 & T4 --> P{3. Aká je príležitosť?}
+    P -- Voľno --> P1[formálnosť 1–3, casual/street]
+    P -- "Práca / stretnutie" --> P2[formálnosť 3–5, pracovný/elegantný]
+    P -- "Šport / výlet" --> P3[formálnosť 1–2, športový]
+    P -- "Večer von" --> P4[formálnosť 3–5, elegantný]
+    P1 & P2 & P3 & P4 --> F[4. Filter šatníka:<br/>sedí teplota ±3 °C, formálnosť,<br/>nie je v práčke, nebol nosený včera]
+    F --> C[5. Kombinácie: vrch + spodok alebo šaty,<br/>obuv, vrstva, doplnky]
+    C --> B[6. Bodovanie: farby ladia, štýl sedí,<br/>teplo/zima, dážď, tvoje lajky,<br/>ako dlho kúsok ležal v skrini]
+    B --> N[7. Najlepší návrh + dôvody]
+    N --> Q{8. Páči sa ti?}
+    Q -- "Obliecť dnes" --> W[Zápis do histórie,<br/>preferencie +1]
+    Q -- "Nie, toto nie" --> D[Preferencie −1,<br/>ďalší návrh]
+    Q -- "Iný návrh" --> N
+    D --> N
+```
+
+### Ako sa hodnotia farby (`js/colors.js`)
+
+- Neutrálne farby (čierna, biela, sivá, béžová, tmavomodrá, džínsová, hnedá, khaki…) ladia so všetkým.
+- **1 výrazná farba** na neutrálnom základe = najlepšie skóre.
+- **2 výrazné farby** sú plus, ak sú príbuzné (blízko na farebnom kruhu) alebo doplnkové (oproti sebe). Inak mínus.
+- **3 a viac výrazných farieb** = mínus, pôsobí to chaoticky.
+
+### Ako sa appka učí (páči / nepáči)
+
+Každá dvojica kúskov v outfite má svoje skóre (napr. „modré tričko + čierne nohavice“).
+„Páči sa mi“ a „Obliecť dnes“ pripočítajú +1, „Nie, toto nie“ odpočíta −1.
+Pri ďalších návrhoch sa tieto skóre pripočítajú k hodnoteniu kombinácie.
+
+### Doplnky
+
+- Pod 5 °C pridá čiapku, šál a rukavice (ak ich máš).
+- Šperky (náhrdelník, náramok, náušnice, hodinky): najviac 2, každý na inom mieste, nie na šport.
+- Mašľa / spona a ostatné doplnky (opasok, kabelka, okuliare…) len ak farebne ladia.
+
+## Pridanie kúsku
+
+```mermaid
+flowchart LR
+    A[Fotka] --> B[Zmenšenie na max 1000 px]
+    B --> C{Odstrániť pozadie?}
+    C -- áno --> D[Farba pozadia z okrajov,<br/>zaplavenie od okrajov,<br/>najväčší objekt, orezanie]
+    C -- nie --> E
+    D --> E[Offline AI: MobileNet v2<br/>odhad typu]
+    E --> F[Hlavné farby: k-means]
+    F --> G[Predvyplnený formulár]
+    G --> H[Kontrola a uloženie do IndexedDB]
+```
+
+Odstránenie pozadia (`js/imaging.js`) funguje najlepšie, keď kúsok fotíš na jednofarebnom podklade, ktorý sa od kúsku líši.
+
+## Štruktúra kódu
+
+| Súbor | Čo robí |
+|---|---|
+| `index.html`, `css/app.css` | kostra a vzhľad appky |
+| `js/app.js` | prepínanie obrazoviek (`#/dnes`, `#/satnik`…) |
+| `js/store.js`, `js/db.js` | dáta v telefóne (IndexedDB), záloha do súboru |
+| `js/taxonomy.js` | typy oblečenia a doplnkov, štýly, sezóny, príležitosti |
+| `js/engine.js` | skladanie outfitov podľa stromu rozhodnutí, týždenný plán |
+| `js/colors.js` | pomenovanie farieb a farebná harmónia |
+| `js/gaps.js` | „Čo dokúpiť“ |
+| `js/imaging.js` | spracovanie fotiek, odstránenie pozadia, farby |
+| `js/recognition/` | rozpoznávanie: `offline.js` (teraz), `cloud.js` (pripravené na neskôr) |
+| `js/weather.js` | počasie a vyhľadanie miest (Open-Meteo) |
+| `js/views/` | jednotlivé obrazovky |
+| `sw.js`, `manifest.webmanifest` | inštalácia na plochu a fungovanie offline |
+| `models/`, `vendor/` | AI model MobileNet v2 a knižnica TensorFlow.js |
+| `tests/` | testy motora (`npm test`) |
+
+## Ako doplniť cloudovú AI neskôr
+
+1. V `js/recognition/cloud.js` doplniť volanie API (fotka → JSON s typom, farbami, štýlom, sezónou, formálnosťou).
+2. `available()` vráti `true`, keď je v Nastaveniach uložený API kľúč.
+3. Nič iné sa meniť nemusí: všetky spôsoby rozpoznávania majú rovnaké rozhranie (`recognize(canvas)`).

@@ -1,0 +1,165 @@
+// Spracovanie fotiek priamo v telefóne (offline, bez servera):
+//  - zmenšenie fotky, aby nezaberala veľa miesta
+//  - odstránenie pozadia (funguje najlepšie, keď kúsok fotíš na jednofarebnom podklade)
+//  - zistenie hlavných farieb kúsku
+
+import { rgbToHex, colorDistance } from './colors.js';
+
+export async function fileToCanvas(file, maxSide = 1000) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  let src = bmp;
+  if (!src) {
+    src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  }
+  const w0 = src.width, h0 = src.height;
+  const k = Math.min(1, maxSide / Math.max(w0, h0));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+export function canvasToBlob(canvas, type = 'image/webp', q = 0.85) {
+  return new Promise((res) => canvas.toBlob((b) => res(b), type, q));
+}
+
+export function scaleCanvas(canvas, maxSide) {
+  const k = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
+// ---------- Odstránenie pozadia ----------
+// Postup:
+// 1. Zmenšíme obrázok na ~360 px kvôli rýchlosti.
+// 2. Z okrajov fotky zistíme farbu pozadia (2–3 najčastejšie farby okraja).
+// 3. „Zaplavíme“ obrázok od okrajov: pixel patrí pozadiu, ak je podobný farbe
+//    pozadia a susedí s už nájdeným pozadím. Oblečenie v strede tak zostane.
+// 4. Necháme len najväčší súvislý objekt (odstráni drobné šmuhy).
+// 5. Zjemníme okraj masky a orežeme obrázok na rozmer kúsku.
+// Ak výsledok nedáva zmysel (objekt je príliš malý/veľký), vrátime pôvodnú fotku.
+export function removeBackground(canvas, { tolerance: tolOverride } = {}) {
+  const small = scaleCanvas(canvas, 360);
+  const w = small.width, h = small.height;
+  const px = small.getContext('2d').getImageData(0, 0, w, h).data;
+  const rgbAt = (i) => [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
+
+  // 2. farby okraja
+  const border = [];
+  for (let x = 0; x < w; x += 2) { border.push(x); border.push((h - 1) * w + x); }
+  for (let y = 0; y < h; y += 2) { border.push(y * w); border.push(y * w + w - 1); }
+  const bgColors = kmeans(border.map(rgbAt), 3).filter((c) => c.share > 0.12).map((c) => c.rgb);
+  // tolerancia podľa toho, ako veľmi „šumí“ pozadie: hladký podklad = prísnejšie
+  const spread = border.reduce((a, i) => a + Math.min(...bgColors.map((b) => colorDistance(rgbAt(i), b))), 0) / border.length;
+  const tolerance = tolOverride ?? Math.max(9, Math.min(22, spread * 2.5 + 7));
+
+  // 3. zaplavenie od okrajov
+  const bg = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let qh = 0, qt = 0;
+  const nearBg = (rgb, tol) => bgColors.some((b) => colorDistance(rgb, b) < tol);
+  for (const i of border) if (!bg[i] && nearBg(rgbAt(i), tolerance * 1.3)) { bg[i] = 1; queue[qt++] = i; }
+  while (qh < qt) {
+    const i = queue[qh++];
+    const x = i % w, y = (i / w) | 0;
+    const here = rgbAt(i);
+    const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+    for (const j of nb) {
+      if (j < 0 || bg[j]) continue;
+      const c = rgbAt(j);
+      // podobné pozadiu, alebo plynulý prechod (tieň na podklade)
+      if (nearBg(c, tolerance) || (colorDistance(c, here) < 3 && nearBg(c, tolerance * 1.4))) { bg[j] = 1; queue[qt++] = j; }
+    }
+  }
+
+  // 4. najväčší objekt popredia
+  const label = new Int32Array(w * h).fill(-1);
+  let bestLabel = -1, bestSize = 0, sizes = [];
+  for (let s = 0; s < w * h; s++) {
+    if (bg[s] || label[s] >= 0) continue;
+    const id = sizes.length; let size = 0; qh = 0; qt = 0; queue[qt++] = s; label[s] = id;
+    while (qh < qt) {
+      const i = queue[qh++]; size++;
+      const x = i % w, y = (i / w) | 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1])
+        if (j >= 0 && !bg[j] && label[j] < 0) { label[j] = id; queue[qt++] = j; }
+    }
+    sizes.push(size);
+    if (size > bestSize) { bestSize = size; bestLabel = id; }
+  }
+  const ratio = bestSize / (w * h);
+  if (bestLabel < 0 || ratio < 0.03 || ratio > 0.95) return { canvas, removed: false };
+
+  // maska: hlavný objekt + väčšie časti (napr. dve topánky)
+  const keep = new Set(sizes.map((s, id) => (s > bestSize * 0.25 ? id : -1)).filter((id) => id >= 0));
+  const mask = document.createElement('canvas');
+  mask.width = w; mask.height = h;
+  const mctx = mask.getContext('2d');
+  const md = mctx.createImageData(w, h);
+  let minX = w, minY = h, maxX = 0, maxY = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (keep.has(label[i])) {
+      md.data[i * 4 + 3] = 255;
+      const x = i % w, y = (i / w) | 0;
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+  }
+  mctx.putImageData(md, 0, 0);
+
+  // 5. zjemnenie okraja a orezanie
+  const out = document.createElement('canvas');
+  out.width = canvas.width; out.height = canvas.height;
+  const o = out.getContext('2d');
+  o.drawImage(canvas, 0, 0);
+  o.globalCompositeOperation = 'destination-in';
+  o.filter = `blur(${Math.max(1, canvas.width / w * 0.7)}px)`;
+  o.imageSmoothingEnabled = true;
+  o.drawImage(mask, 0, 0, out.width, out.height);
+  o.filter = 'none';
+  o.globalCompositeOperation = 'source-over';
+
+  const k = canvas.width / w, pad = 6;
+  const cx = Math.max(0, Math.floor(minX * k) - pad), cy = Math.max(0, Math.floor(minY * k) - pad);
+  const cw = Math.min(out.width - cx, Math.ceil((maxX - minX + 1) * k) + pad * 2);
+  const ch = Math.min(out.height - cy, Math.ceil((maxY - minY + 1) * k) + pad * 2);
+  const crop = document.createElement('canvas');
+  crop.width = cw; crop.height = ch;
+  crop.getContext('2d').drawImage(out, cx, cy, cw, ch, 0, 0, cw, ch);
+  return { canvas: crop, removed: true };
+}
+
+// ---------- Hlavné farby ----------
+export function dominantColors(canvas, max = 3) {
+  const small = scaleCanvas(canvas, 120);
+  const d = small.getContext('2d').getImageData(0, 0, small.width, small.height).data;
+  const pts = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) pts.push([d[i], d[i + 1], d[i + 2]]);
+  if (!pts.length) return ['#888888'];
+  return kmeans(pts, 4).filter((c) => c.share > 0.12).slice(0, max).map((c) => rgbToHex(c.rgb));
+}
+
+// jednoduché k-means zhlukovanie farieb; vracia zhluky zoradené podľa veľkosti
+function kmeans(points, k, iters = 8) {
+  if (points.length <= k) return points.map((p) => ({ rgb: p, share: 1 / points.length }));
+  let centers = Array.from({ length: k }, (_, i) => points[Math.floor((i + 0.5) * points.length / k)].slice());
+  let assign = new Array(points.length).fill(0);
+  for (let it = 0; it < iters; it++) {
+    for (let p = 0; p < points.length; p++) {
+      let best = 0, bd = Infinity;
+      for (let c = 0; c < k; c++) {
+        const a = points[p], b = centers[c];
+        const dd = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+        if (dd < bd) { bd = dd; best = c; }
+      }
+      assign[p] = best;
+    }
+    const sums = Array.from({ length: k }, () => [0, 0, 0, 0]);
+    points.forEach((p, i) => { const s = sums[assign[i]]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; });
+    centers = sums.map((s, i) => (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : centers[i]));
+  }
+  const counts = new Array(k).fill(0);
+  assign.forEach((a) => counts[a]++);
+  return centers.map((c, i) => ({ rgb: c, share: counts[i] / points.length })).sort((a, b) => b.share - a.share);
+}
