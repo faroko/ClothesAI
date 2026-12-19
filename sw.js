@@ -2,7 +2,7 @@
 // - súbory appky sa uložia pri inštalácii
 // - AI model a knižnice sa uložia pri prvom použití
 // - počasie sa vždy skúša načítať z internetu (appka si ho sama ukladá)
-const VERSION = 'clothesai-v3';
+const VERSION = 'clothesai-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
@@ -10,7 +10,7 @@ const SHELL = [
   './js/engine.js', './js/gaps.js', './js/imaging.js', './js/segment.js', './js/maskeditor.js', './js/weather.js',
   './js/recognition/index.js', './js/recognition/offline.js', './js/recognition/cloud.js',
   './js/views/today.js', './js/views/wardrobe.js', './js/views/add.js', './js/views/item.js',
-  './js/views/outfits.js', './js/views/plan.js', './js/views/tryon.js', './js/views/more.js',
+  './js/views/outfits.js', './js/views/plan.js', './js/views/tryon.js', './js/fit.js', './js/views/more.js',
   './js/views/stats.js', './js/views/trip.js', './js/views/gaps.js', './js/views/settings.js',
 ];
 
