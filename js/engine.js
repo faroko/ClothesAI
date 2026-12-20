@@ -275,3 +275,68 @@ export function planWeek(wardrobe, days, prefs = {}, occasionFor = () => 'casual
   }
   return plan;
 }
+
+// Funkcia „Outfity ku kúsku“: vyberieš jeden kúsok a appka k nemu poskladá niekoľko rôznych lookov.
+// Postup:
+//  1. kúsok sa „pripne“ – v jeho kategórii sa použije iba on
+//  2. outfity sa vyskladajú pre viac situácií (voľno, práca, večer, šport, teplejší a chladnejší deň)
+//     pri teplotách, na ktoré sa kúsok hodí
+//  3. z výsledkov sa vyberú tie najlepšie a čo najrozdielnejšie (ostatné kúsky sa čo najmenej opakujú)
+export const LOOK_CONTEXTS = [
+  { id: 'casual', label: 'Na každý deň', occasion: 'casual', dt: 0 },
+  { id: 'work', label: 'Do práce / školy', occasion: 'work', dt: 0 },
+  { id: 'evening', label: 'Večer von', occasion: 'evening', dt: 0 },
+  { id: 'cold', label: 'Na chladnejší deň', occasion: 'casual', dt: -7 },
+  { id: 'warm', label: 'Na teplejší deň', occasion: 'casual', dt: 6 },
+  { id: 'sport', label: 'Športovo', occasion: 'sport', dt: 0 },
+];
+
+export function outfitsAround(wardrobe, item, prefs = {}, { count = 6, now = Date.now() } = {}) {
+  const lo = item.tempMin ?? -5, hi = item.tempMax ?? 28;
+  let base = Math.max(-5, Math.min(28, (lo + hi) / 2));
+  // sveter/mikina a bunda sa objavia len v chladnejšom počasí
+  if (item.cat === 'mid') base = Math.min(base, 9);
+  if (item.cat === 'outer') base = Math.min(base, 8);
+  const pinned = { ...item, status: 'clean', lastWorn: null };
+  const pool = wardrobe.filter((i) => i.id !== item.id && (i.cat !== item.cat || item.cat === 'accessory'));
+  if (item.cat === 'dress') pool.splice(0, pool.length, ...pool.filter((i) => i.cat !== 'top' && i.cat !== 'bottom'));
+  if (item.cat === 'top' || item.cat === 'bottom') pool.splice(0, pool.length, ...pool.filter((i) => i.cat !== 'dress'));
+  const all = [...pool, pinned];
+
+  const found = [];
+  const seen = new Set();
+  for (const lc of LOOK_CONTEXTS) {
+    const temp = Math.max(lo, Math.min(hi, base + lc.dt));
+    const ctx = { temp, occasion: lc.occasion, now };
+    let res = generateOutfits(all, ctx, prefs, { count: 40, perSlot: 8 });
+    if (item.cat === 'accessory') res = res.map((o) => (o.items.some((x) => x.id === item.id) ? o : { ...o, items: [...o.items, pinned] }));
+    for (const o of res) {
+      if (!o.items.some((x) => x.id === item.id)) continue;
+      const key = o.items.map((x) => x.id).sort().join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ ...o, key, look: lc });
+    }
+  }
+
+  // výber: najprv po jednom z každej situácie, potom ostatné; trest za opakovanie tých istých kúskov
+  const picked = [];
+  const uses = new Map();
+  const penalty = (o) => o.items.reduce((s, x) => s + (x.id === item.id ? 0 : (uses.get(x.id) || 0)), 0);
+  const take = (o) => { picked.push(o); o.items.forEach((x) => uses.set(x.id, (uses.get(x.id) || 0) + 1)); };
+  for (const lc of LOOK_CONTEXTS) {
+    if (picked.length >= count) break;
+    const cands = found.filter((o) => o.look.id === lc.id && !picked.includes(o));
+    if (!cands.length) continue;
+    cands.sort((a, b) => (b.score - penalty(b) * 1.5) - (a.score - penalty(a) * 1.5));
+    if (penalty(cands[0]) >= cands[0].items.length - 1 && picked.length) continue; // úplne rovnaký look nechceme
+    take(cands[0]);
+  }
+  while (picked.length < count) {
+    const rest = found.filter((o) => !picked.includes(o));
+    if (!rest.length) break;
+    rest.sort((a, b) => (b.score - penalty(b) * 1.5) - (a.score - penalty(a) * 1.5));
+    take(rest[0]);
+  }
+  return picked.map((o) => ({ ...o, items: o.items.map((x) => (x.id === item.id ? item : x)) }));
+}

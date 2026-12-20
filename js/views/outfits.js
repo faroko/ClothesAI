@@ -13,6 +13,7 @@ export function render(root, params) {
   root.innerHTML = `<div class="page">
     <div class="page-head"><h1>Outfity</h1></div>
     <a class="list-card" href="#/plan" style="margin-bottom:14px">${icon('calendar', 26)}<div class="grow"><div class="title">Plán na týždeň</div><div class="sub">Outfity na 7 dní podľa predpovede počasia</div></div>${icon('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</a>
+    <a class="list-card" href="#/ku-kusku" style="margin-bottom:14px">${icon('spark', 26)}<div class="grow"><div class="title">Outfity ku kúsku</div><div class="sub">Vyber kúsok a appka k nemu doplní niekoľko lookov</div></div>${icon('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</a>
     <div class="pill-row" role="tablist">
       <button class="pill" role="tab" data-t="fav" aria-pressed="${tab === 'fav'}">Obľúbené (${store.outfits.length})</button>
       <button class="pill" role="tab" data-t="hist" aria-pressed="${tab === 'hist'}">História</button>

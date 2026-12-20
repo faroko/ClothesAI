@@ -111,3 +111,9 @@ Vyrezanie kúsku robí `js/segment.js` (model U²-Net-p cez ONNX Runtime Web, 32
 
 Pri vyrezaní sa uloží pomer strán fotky (`item.fit.aspect`). Druhý rozmer sa z neho dopočíta a obmedzí na povolený rozsah.
 Po vyrezaní sa dá veľkosť doladiť posuvníkmi **Dĺžka** a **Šírka** (70–140 %, uložené v `item.fit.length` a `item.fit.width`). Náhľad ukazuje prerušovaným obrysom bežnú mieru.
+
+## Outfity ku kúsku (`outfitsAround` v `js/engine.js`, obrazovka `#/ku-kusku/:id`)
+
+1. Vybraný kúsok sa „pripne“: v jeho kategórii sa použije len on (pri šatách sa vynechajú tričká a nohavice).
+2. Outfity sa vyskladajú bežným stromom rozhodnutí pre 6 situácií: na každý deň, do práce, večer von, chladnejší deň (−7 °C), teplejší deň (+6 °C), športovo. Teplota je stred rozsahu kúsku; pri svetri a bunde najviac 8–9 °C, aby sa vrstva naozaj použila.
+3. Výber: najprv najlepší look z každej situácie, potom ďalšie. Kúsky, ktoré sa už objavili, dostanú trest, takže looky sú čo najrozdielnejšie.

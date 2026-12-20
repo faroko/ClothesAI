@@ -198,3 +198,16 @@ p { line-height: 1.5; }
 .layer-title { margin: 18px 0 8px; font-size: 15px; }
 .stage .layer-clip { position: absolute; overflow: hidden; filter: drop-shadow(0 2px 3px rgba(0,0,0,.15)); }
 .stage .layer-clip img { position: absolute; max-width: none; }
+/* Outfity ku kúsku */
+.hero-item { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--card); border-radius: 22px; padding: 14px; text-decoration: none; color: var(--ink); font-weight: 600; }
+.hero-item img, .hero-item .noimg { width: 60%; max-height: 260px; object-fit: contain; }
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.look-card { background: var(--card); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; }
+.look-title { font-size: 11px; font-weight: 700; letter-spacing: .04em; margin-bottom: 6px; }
+.flatlay { display: grid; grid-template-columns: 1.15fr 1fr; gap: 4px; background: #efebe6; border-radius: 12px; padding: 6px; aspect-ratio: 3 / 4; }
+.fl-col { display: flex; flex-direction: column; gap: 3px; min-height: 0; justify-content: center; }
+.fl { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.fl img, .fl .noimg { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.15)); }
+.fl-bottom { flex-grow: 1.8; } .fl-accessory { flex-grow: .55; } .fl-shoes { flex-grow: .7; }
+.fl.pin img { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 3px var(--accent)); }
+.look-names { margin-top: 6px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

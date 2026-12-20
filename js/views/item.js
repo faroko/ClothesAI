@@ -40,6 +40,7 @@ export function render(root, params) {
       <a class="btn ghost grow" href="#/upravit/${it.id}">${icon('edit', 18)} Upraviť</a>
       <button class="btn ghost grow" id="wash">${icon('wash', 18)} ${it.status === 'laundry' ? 'Vyprané' : 'Do práčky'}</button>
     </div>
+    <a class="btn primary block" style="margin-top:12px" href="#/ku-kusku/${it.id}">${icon('spark', 18)} Doplniť outfity k tomuto kúsku</a>
     ${ideas.length ? `<h3>S čím to nosiť</h3>${ideas.map((o) => `<div class="card">${outfitGrid(o.items, { small: true })}</div>`).join('')}` : ''}
     <button class="link-btn" id="del" style="color:#a3312d;margin-top:18px">${icon('trash', 18)} Zmazať kúsok</button>
   </div>`;

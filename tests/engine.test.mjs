@@ -85,3 +85,16 @@ test('outfit má časti: tričko, nohavice, sveter/mikina, bunda, topánky', () 
   const warm = generateOutfits(w, { temp: 25, occasion: 'casual' });
   assert.ok(warm.every((o) => !o.items.some((i) => i.cat === 'mid')));
 });
+
+import { outfitsAround } from '../js/engine.js';
+test('outfity ku kúsku: každý look obsahuje vybraný kúsok a looky sa líšia', () => {
+  const w = [...wardrobe, mk('t4', 'tielko', '#ffffff'), mk('t5', 'tricko', '#1c1c1e'), mk('m1', 'mikina', '#a9c8ea'), mk('s4', 'lodicky', '#1c1c1e', { formality: 4 })];
+  for (const id of ['b1', 't1', 'm1', 'o2', 's1', 'a4']) {
+    const it = w.find((x) => x.id === id);
+    const looks = outfitsAround(w, it, {}, { now: Date.parse('2026-12-20') });
+    assert.ok(looks.length >= 2, id + ' má aspoň 2 looky');
+    for (const o of looks) assert.ok(o.items.some((x) => x.id === id), id + ' je v každom looku');
+    assert.equal(new Set(looks.map((o) => o.key)).size, looks.length);
+    for (const o of looks) assert.equal(o.items.filter((x) => x.cat === it.cat).length, it.cat === 'accessory' ? o.items.filter((x) => x.cat === 'accessory').length : 1);
+  }
+});

@@ -13,6 +13,7 @@ import * as stats from './views/stats.js';
 import * as trip from './views/trip.js';
 import * as gaps from './views/gaps.js';
 import * as settings from './views/settings.js';
+import * as aroundItem from './views/aroundItem.js';
 
 // trasa -> [modul, ktorá záložka svieti]
 const ROUTES = {
@@ -24,6 +25,7 @@ const ROUTES = {
   outfity: [outfits, 'outfity'],
   plan: [plan, 'outfity'],
   vyskusat: [tryon, 'outfity'],
+  'ku-kusku': [aroundItem, 'outfity'],
   viac: [more, 'viac'],
   statistiky: [stats, 'viac'],
   cesta: [trip, 'viac'],
