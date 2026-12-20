@@ -2,7 +2,7 @@
 // - súbory appky sa uložia pri inštalácii
 // - AI model a knižnice sa uložia pri prvom použití
 // - počasie sa vždy skúša načítať z internetu (appka si ho sama ukladá)
-const VERSION = 'clothesai-v10';
+const VERSION = 'clothesai-v11';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
@@ -38,7 +38,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // appka: najprv sieť (aby sa načítali novinky), keď nie je internet, tak cache
-  e.respondWith(fetch(e.request).then((res) => {
+  // cache: 'no-cache' = vždy sa opýtať servera na novú verziu (inak prehliadač drží staré súbory ~10 min)
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
     return res;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
