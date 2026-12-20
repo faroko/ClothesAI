@@ -2,7 +2,7 @@
 // - súbory appky sa uložia pri inštalácii
 // - AI model a knižnice sa uložia pri prvom použití
 // - počasie sa vždy skúša načítať z internetu (appka si ho sama ukladá)
-const VERSION = 'clothesai-v8';
+const VERSION = 'clothesai-v9';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',

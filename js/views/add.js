@@ -8,7 +8,7 @@
 import { store } from '../store.js';
 import { TYPES, CATEGORIES, STYLES, SEASONS, TYPE_BY_ID, defaultsForType } from '../taxonomy.js';
 import { nameColor } from '../colors.js';
-import { fileToCanvas, removeBackground, applyMask, canvasToBlob, scaleCanvas, dominantColors } from '../imaging.js';
+import { fileToCanvas, removeBackground, applyMask, canvasToBlob, scaleCanvas, dominantColors, rotateCanvas, rotateMask } from '../imaging.js';
 import { segment, maskCoverage } from '../segment.js';
 import { editMask } from '../maskeditor.js';
 import { analyze } from '../recognition/index.js';
@@ -49,6 +49,8 @@ function draw(root) {
     ${st.frontUrl ? `<div class="row gap wrap" style="margin-top:10px">
       <label class="btn ghost small">${icon('camera', 18)} Odfotiť znova<input type="file" accept="image/*" capture="environment" data-photo="front" hidden></label>
       <label class="btn ghost small">${icon('image', 18)} Z galérie<input type="file" accept="image/*" data-photo="front" hidden></label>
+      <button class="btn ghost small" type="button" data-rot="-1" data-side="front" aria-label="Otočiť doľava o 90°">${icon('rotl', 18)} 90°</button>
+      <button class="btn ghost small" type="button" data-rot="1" data-side="front" aria-label="Otočiť doprava o 90°">${icon('rotr', 18)} 90°</button>
       ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${st.removeBg ? 'checked' : ''}> Odstrániť pozadie</label>
       <button class="btn ghost small" id="fix" type="button">${icon('edit', 18)} Dočistiť ručne</button>` : ''}
     </div>` : ''}
@@ -56,6 +58,8 @@ function draw(root) {
     <h3>Fotka zozadu (nepovinné, pre 2D zobrazenie)</h3>
     <div class="row gap">
       ${st.backUrl ? `<img src="${st.backUrl}" alt="Fotka zozadu" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px">` : ''}
+      ${st.backUrl ? `<button class="btn ghost small" type="button" data-rot="-1" data-side="back" aria-label="Otočiť zadnú fotku doľava o 90°">${icon('rotl', 18)}</button>
+      <button class="btn ghost small" type="button" data-rot="1" data-side="back" aria-label="Otočiť zadnú fotku doprava o 90°">${icon('rotr', 18)}</button>` : ''}
       <label class="btn ghost small">${icon('flip', 18)} ${st.backUrl ? 'Zmeniť' : 'Pridať'} zadnú fotku<input type="file" accept="image/*" capture="environment" data-photo="back" hidden></label>
     </div>
 
@@ -64,6 +68,7 @@ function draw(root) {
 
   root.querySelectorAll('[data-photo]').forEach((inp) => inp.addEventListener('change', (e) => onPhoto(root, e.target.files[0], inp.dataset.photo)));
   root.querySelector('#rb')?.addEventListener('change', async (e) => { st.removeBg = e.target.checked; await processFront(root, false); });
+  root.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => rotate(root, b.dataset.side, +b.dataset.rot)));
   root.querySelector('#fix')?.addEventListener('click', async () => {
     collect(root);
     const m = await editMask(st.original, st.mask);
@@ -205,6 +210,29 @@ async function processFront(root, runAI) {
     st.item.colors = dominantColors(st.front);
   }
   st.busy = false; draw(root);
+}
+
+// Otočenie fotky o 90° (keď ju fotoaparát uloží nakrivo, napr. rukávy hore a dole).
+// Otočí sa originál aj maska vyrezania, takže ručné dočistenie ďalej sedí.
+async function rotate(root, side, dir) {
+  collect(root);
+  if (side === 'back') {
+    if (!st.back) st.back = await fileToCanvas(st.editing.imgBack, 2000);
+    st.back = rotateCanvas(st.back, dir);
+    if (st.originalBack) st.originalBack = rotateCanvas(st.originalBack, dir);
+    st.backUrl = st.back.toDataURL('image/png');
+    st.aspectBack = st.back.width / st.back.height;
+  } else {
+    if (st.original) {
+      if (st.mask) st.mask = rotateMask(st.mask, st.original.width, st.original.height, dir);
+      st.original = rotateCanvas(st.original, dir);
+    }
+    if (!st.front) st.front = await fileToCanvas(st.editing.imgFront, 2000);
+    st.front = rotateCanvas(st.front, dir);
+    st.frontUrl = st.front.toDataURL('image/png');
+    st.aspect = st.front.width / st.front.height;
+  }
+  draw(root);
 }
 
 // Vyrezanie kúsku: najprv AI model, keď zlyhá (alebo nie je stiahnutý), záložná metóda podľa farby

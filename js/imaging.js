@@ -171,3 +171,26 @@ function kmeans(points, k, iters = 8) {
   assign.forEach((a) => counts[a]++);
   return centers.map((c, i) => ({ rgb: c, share: counts[i] / points.length })).sort((a, b) => b.share - a.share);
 }
+
+// ---------- Otočenie o 90° ----------
+// dir = 1 doprava (v smere hodinových ručičiek), -1 doľava
+export function rotateCanvas(canvas, dir) {
+  const c = document.createElement('canvas');
+  c.width = canvas.height; c.height = canvas.width;
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate((dir * Math.PI) / 2);
+  g.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return c;
+}
+
+// rovnaké otočenie pre masku (pole W*H hodnôt 0–1)
+export function rotateMask(mask, W, H, dir) {
+  const out = new Float32Array(W * H); // nové rozmery: H × W
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = dir > 0 ? H - 1 - y : y;
+    const ny = dir > 0 ? x : W - 1 - x;
+    out[ny * H + nx] = mask[y * W + x];
+  }
+  return out;
+}

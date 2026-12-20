@@ -117,6 +117,8 @@ const ICONS = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  rotl: '<path d="M3 4v6h6"/><path d="M3.5 10A9 9 0 1 1 6 17"/>',
+  rotr: '<path d="M21 4v6h-6"/><path d="M20.5 10A9 9 0 1 0 18 17"/>',
   flip: '<path d="M12 3v18M4 7l4 5-4 5zM20 7l-4 5 4 5z"/>',
 };
 
