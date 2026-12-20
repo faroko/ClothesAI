@@ -83,6 +83,31 @@ export function placeItem(item, aspect, { back = false, standard = false } = {})
   return { top, left: cx - width / 2, width, height, z };
 }
 
+// Šírka vrchných kúskov podľa pásu nohavíc:
+// spodný okraj (lem) vrchu má byť široký ako pás nohavíc krát tento koeficient.
+// Tričko a tielko nie sú širšie ako pás, svetre a mikiny mierne širšie, bundy viac.
+export const HEM_K = {
+  tielko: 1, tricko: 1, polo: 1, bluzka: 1, kosela: 1.03,
+  sveter: 1.1, rolak: 1.08, mikina: 1.1, kardigan: 1.1, vesta: 1.08,
+  bunda: 1.2, sako: 1.18, 'zimna-bunda': 1.28, kabat: 1.22, prsiplast: 1.22,
+};
+
+// Prispôsobí vrchný kúsok šírke pásu nohavíc.
+// box = umiestnenie z placeItem, hemFrac = šírka lemu ako podiel šírky fotky,
+// waistW = šírka pásu nohavíc v % plochy. Dĺžka sa smie od bežnej odchýliť najviac o 15 %.
+export function fitToWaist(item, box, aspect, hemFrac, waistW) {
+  const k = HEM_K[item.type];
+  const f = FIT[item.type];
+  if (!k || !f || !hemFrac || !waistW) return box;
+  const { kL, kW } = fitScale(item);
+  let width = (waistW * k) / hemFrac;
+  const natH = (width * STAGE.w) / STAGE.h / aspect; // výška pri zachovaní pomeru strán
+  const height = clamp(natH, f.size * 0.85, f.size * 1.15) * kL;
+  width *= kW;
+  const cx = box.left + box.width / 2;
+  return { ...box, width, height, left: cx - width / 2 };
+}
+
 // zozadu sa nezobrazujú veci, ktoré sú len vpredu
 export const FRONT_ONLY = new Set(['okuliare', 'kravata', 'nahrdelnik', 'nausnice']);
 

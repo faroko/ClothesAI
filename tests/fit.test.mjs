@@ -27,3 +27,12 @@ test('úprava veľkosti po vyrezaní mení dĺžku a šírku', () => {
   assert.ok(Math.abs(crop.width - base.width * 1.1) < 1e-9);
   assert.equal(placeItem(it('tricko', 'top', { length: 'dlha' }), 1).height, base.height * 1.18);
 });
+import { fitToWaist } from '../js/fit.js';
+test('tielko a tričko nie sú širšie ako pás nohavíc, sveter mierne širší', () => {
+  const waist = 30;
+  for (const [type, cat, k] of [['tielko', 'top', 1], ['tricko', 'top', 1], ['sveter', 'mid', 1.1]]) {
+    const it = { type, cat };
+    const b = fitToWaist(it, placeItem(it, 0.9), 0.9, 0.8, waist);
+    assert.ok(Math.abs(b.width * 0.8 - waist * k) < 1e-9, type);
+  }
+});
