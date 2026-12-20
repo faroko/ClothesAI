@@ -14,6 +14,7 @@ import { editMask } from '../maskeditor.js';
 import { analyze } from '../recognition/index.js';
 import { esc, icon, imgURL, toast } from '../ui.js';
 import { placeItem, fitScale, ADJUST } from '../fit.js';
+import { CUTS } from '../engine.js';
 
 let st = null;
 
@@ -96,6 +97,8 @@ function form(it) {
     <form class="form" id="f">
       <div class="field"><label for="type">Typ</label>
         <select id="type">${CATEGORIES.map((c) => `<optgroup label="${esc(c.label)}">${TYPES.filter((x) => x.cat === c.id).map((x) => `<option value="${x.id}" ${x.id === it.type ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      ${['top', 'mid', 'outer'].includes(TYPE_BY_ID[it.type]?.cat) ? `<div class="field"><span class="label">Dĺžka strihu</span><div class="toggle-group">${CUTS.map((c) => `<label><input type="radio" name="cut" value="${c.id}" ${(it.cut || 'bezna') === c.id ? 'checked' : ''}>${c.label}</label>`).join('')}</div>
+        <p class="small muted" style="margin:4px 0 0">Appka nedá dlhšie tričko pod kratšiu mikinu.</p></div>` : ''}
       ${sizeField(it)}
       <div class="field"><label for="name">Názov (nepovinné)</label><input id="name" type="text" value="${esc(it.name || '')}" placeholder="${esc(t?.label || '')}"></div>
       <div class="field"><span class="label">Farby (prvá je hlavná)</span>
@@ -162,7 +165,7 @@ function bindForm(root) {
 }
 
 function applyType(typeId) {
-  const keep = { name: st.item.name, colors: st.item.colors, price: st.item.price, brand: st.item.brand, fit: st.item.fit };
+  const keep = { name: st.item.name, colors: st.item.colors, price: st.item.price, brand: st.item.brand, fit: st.item.fit, cut: st.item.cut };
   st.item = { ...st.item, ...defaultsForType(typeId), ...keep };
 }
 
@@ -174,6 +177,8 @@ function collect(root) {
   it.seasons = [...root.querySelectorAll('[name=season]:checked')].map((x) => x.value);
   it.styles = [...root.querySelectorAll('[name=style]:checked')].map((x) => x.value);
   it.formality = +$('#form').value;
+  const cut = root.querySelector('[name=cut]:checked');
+  if (cut) it.cut = cut.value;
   it.tempMin = +$('#tmin').value; it.tempMax = +$('#tmax').value;
   it.waterproof = $('#wp').checked;
   it.price = $('#price').value ? +$('#price').value : null;

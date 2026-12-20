@@ -11,7 +11,7 @@
 // Žiadny DOM – dá sa testovať v Node.
 
 import { TYPE_BY_ID, OCCASION_BY_ID } from './taxonomy.js';
-import { harmony } from './colors.js';
+import { harmony, nameColor } from './colors.js';
 
 export const DAY = 24 * 3600 * 1000;
 
@@ -81,6 +81,30 @@ export function slotsForTemp(temp, rain) {
   };
 }
 
+// Dĺžka strihu (tričko, sveter/mikina, bunda): kratšie / bežné / dlhšie
+export const CUTS = [
+  { id: 'kratka', label: 'Kratší (crop)' },
+  { id: 'bezna', label: 'Bežný' },
+  { id: 'dlha', label: 'Dlhší' },
+];
+const CUT_RANK = { kratka: 0, bezna: 1, dlha: 2 };
+
+// Pravidlá pre vrstvu tričko + sveter/mikina:
+//  1. tričko nesmie byť dlhšie ako mikina (inak trčí spod nej a neladí)
+//  2. tričko a mikina spolu najviac 2 rôzne farby
+//     (ak má jeden kúsok sám viac farieb, napr. vzor, nesmie ich druhý pridať)
+// Vracia zoznam porušených pravidiel (prázdny = v poriadku).
+export function layerProblems(top, mid) {
+  if (!top || !mid || top.cat !== 'top') return [];
+  const out = [];
+  if ((CUT_RANK[top.cut] ?? 1) > (CUT_RANK[mid.cut] ?? 1)) out.push('Tričko je dlhšie ako mikina');
+  const names = (it) => new Set((it.colors || []).map((c) => nameColor(c).name));
+  const a = names(top), b = names(mid);
+  const all = new Set([...a, ...b]);
+  if (all.size > Math.max(2, a.size, b.size)) out.push('Tričko a mikina majú spolu viac ako 2 farby');
+  return out;
+}
+
 const options = (mode, list) => (mode === 'required' ? (list.length ? list : [null]) : mode === 'optional' ? [null, ...list] : [null]);
 
 // Krok 6: bodovanie celej kombinácie
@@ -136,6 +160,11 @@ export function scoreOutfit(items, ctx, prefs = {}) {
   if (longest >= 14 && longest < 999) reasons.push(`Niečo nenosené ${longest} dní`);
   if (longest === 999) reasons.push('Obsahuje ešte nenosený kúsok');
 
+  // pravidlá vrstvy tričko + mikina (dĺžka strihu, najviac 2 farby)
+  const probs = layerProblems(items.find((i) => i.cat === 'top'), items.find((i) => i.cat === 'mid'));
+  score -= 3 * probs.length;
+  reasons.unshift(...probs.map((p) => '⚠ ' + p));
+
   return { score, reasons: [...new Set(reasons)].slice(0, 4) };
 }
 
@@ -173,11 +202,13 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
   const midOptions = options(slots.mid, mids);
 
   const results = [];
+  const fallback = []; // kombinácie, ktoré porušia pravidlá vrstiev – len keď nič iné nevyjde
   for (const base of bases) {
     for (const sh of shoes) {
       for (const m of midOptions) {
         // sveter/mikina sa nosí cez tričko, nie cez šaty
         if (m && base.length === 1 && base[0].cat === 'dress' && m.type !== 'kardigan') continue;
+        const broken = m ? layerProblems(base[0], m) : [];
         for (const o of outerOptions) {
           const items = [...base];
           if (m) items.push(m);
@@ -187,11 +218,12 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
           const key = withAcc.map((i) => i.id).sort().join(',');
           if (exclude.has(key)) continue;
           const { score, reasons } = scoreOutfit(withAcc, c, prefs);
-          results.push({ items: withAcc, score, reasons, key });
+          (broken.length ? fallback : results).push({ items: withAcc, score, reasons, key });
         }
       }
     }
   }
+  if (!results.length) results.push(...fallback);
   results.sort((a, b) => b.score - a.score);
 
   // rozmanitosť: ten istý vrch/šaty max 2× v zozname

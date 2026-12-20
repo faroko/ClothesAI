@@ -55,7 +55,8 @@ const OLD_LENGTHS = { kratka: 0.85, bezna: 1, dlha: 1.18 }; // staršie uloženi
 
 export function fitScale(item) {
   const l = item.fit?.length;
-  const kL = typeof l === 'number' ? l : OLD_LENGTHS[l] ?? 1;
+  const CUT_K = { kratka: 0.85, dlha: 1.15 }; // dĺžka strihu, ak si dĺžku neposúval ručne
+  const kL = typeof l === 'number' ? l : OLD_LENGTHS[l] ?? CUT_K[item.cut] ?? 1;
   const kW = typeof item.fit?.width === 'number' ? item.fit.width : 1;
   return { kL, kW };
 }

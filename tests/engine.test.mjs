@@ -98,3 +98,20 @@ test('outfity ku kúsku: každý look obsahuje vybraný kúsok a looky sa líši
     for (const o of looks) assert.equal(o.items.filter((x) => x.cat === it.cat).length, it.cat === 'accessory' ? o.items.filter((x) => x.cat === 'accessory').length : 1);
   }
 });
+
+import { layerProblems, scoreOutfit } from '../js/engine.js';
+test('pravidlá tričko + mikina: dĺžka strihu a najviac 2 farby', () => {
+  const t = (cut, colors) => ({ ...mk('x', 'tricko', colors[0]), colors, cut });
+  const m = (cut, colors) => ({ ...mk('y', 'mikina', colors[0]), colors, cut });
+  assert.deepEqual(layerProblems(t('bezna', ['#ffffff']), m('bezna', ['#1c1c1e'])), []);
+  assert.equal(layerProblems(t('dlha', ['#ffffff']), m('kratka', ['#ffffff'])).length, 1);
+  assert.deepEqual(layerProblems(t('kratka', ['#ffffff']), m('dlha', ['#ffffff'])), []);
+  assert.equal(layerProblems(t('bezna', ['#ffffff', '#d0312d']), m('bezna', ['#2f8f4e'])).length, 1);
+  // generátor nedá dlhé tričko pod krátku mikinu, ak je iná možnosť
+  const w = [mk('t1', 'tricko', '#ffffff', { cut: 'dlha' }), mk('t2', 'tricko', '#ffffff', { cut: 'kratka' }), mk('m1', 'mikina', '#1c1c1e', { cut: 'kratka' }),
+    mk('b1', 'rifle', '#3f5a85'), mk('s1', 'tenisky', '#ffffff')];
+  const res = generateOutfits(w, { temp: 5, occasion: 'casual', now: Date.now() });
+  assert.ok(res.length > 0);
+  for (const o of res) assert.ok(!o.items.some((i) => i.id === 't1'));
+  assert.ok(scoreOutfit([w[0], w[2]], { temp: 5, occasion: 'casual', now: Date.now() }).reasons[0].startsWith('⚠'));
+});

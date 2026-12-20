@@ -117,3 +117,10 @@ Po vyrezaní sa dá veľkosť doladiť posuvníkmi **Dĺžka** a **Šírka** (70
 1. Vybraný kúsok sa „pripne“: v jeho kategórii sa použije len on (pri šatách sa vynechajú tričká a nohavice).
 2. Outfity sa vyskladajú bežným stromom rozhodnutí pre 6 situácií: na každý deň, do práce, večer von, chladnejší deň (−7 °C), teplejší deň (+6 °C), športovo. Teplota je stred rozsahu kúsku; pri svetri a bunde najviac 8–9 °C, aby sa vrstva naozaj použila.
 3. Výber: najprv najlepší look z každej situácie, potom ďalšie. Kúsky, ktoré sa už objavili, dostanú trest, takže looky sú čo najrozdielnejšie.
+
+## Pravidlá vrstvy tričko + sveter/mikina (`layerProblems` v `js/engine.js`)
+
+- **Dĺžka strihu** (kratší / bežný / dlhší, pole `item.cut` pri tričkách, svetroch, mikinách a bundách): tričko nesmie byť dlhšie ako mikina.
+- **Farby:** tričko a mikina spolu najviac 2 rôzne farby (podľa názvu farby z palety). Ak má jeden kúsok sám viac farieb, druhý nesmie pridať novú.
+- Kombinácia, ktorá pravidlo poruší, sa použije len vtedy, keď nič iné nevyjde. Pri vlastnom outfite sa ukáže upozornenie ⚠.
+- Dĺžka strihu sa prejaví aj v 2D zobrazení (kratší 85 %, dlhší 115 %), ak si dĺžku neposúval ručne.
