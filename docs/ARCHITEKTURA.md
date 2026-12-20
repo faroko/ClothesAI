@@ -124,3 +124,10 @@ Po vyrezaní sa dá veľkosť doladiť posuvníkmi **Dĺžka** a **Šírka** (70
 - **Farby:** tričko a mikina spolu najviac 2 rôzne farby (podľa názvu farby z palety). Ak má jeden kúsok sám viac farieb, druhý nesmie pridať novú.
 - Kombinácia, ktorá pravidlo poruší, sa použije len vtedy, keď nič iné nevyjde. Pri vlastnom outfite sa ukáže upozornenie ⚠.
 - Dĺžka strihu sa prejaví aj v 2D zobrazení (kratší 85 %, dlhší 115 %), ak si dĺžku neposúval ručne.
+
+## Farby celého outfitu (`colorProblems` v `js/colors.js`)
+
+Kontrolujú sa všetky farby kúskov (aj vedľajšie, napr. potlač), okrem šperkov:
+- najviac 2 výrazné farby; ak sú 2, musia byť príbuzné alebo doplnkové (nie „biť sa“),
+- spolu najviac 4 rôzne farby vrátane neutrálnych.
+Outfit, ktorý pravidlo poruší, sa ponúkne len vtedy, keď nič iné nevyjde (s upozornením ⚠). Doplnok, ktorý by pridal nesediacu farbu, sa vynechá. Váha farebnej harmónie v bodovaní je vyššia (×3).

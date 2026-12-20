@@ -11,7 +11,7 @@
 // Žiadny DOM – dá sa testovať v Node.
 
 import { TYPE_BY_ID, OCCASION_BY_ID } from './taxonomy.js';
-import { harmony, nameColor } from './colors.js';
+import { harmony, nameColor, colorProblems } from './colors.js';
 
 export const DAY = 24 * 3600 * 1000;
 
@@ -81,6 +81,9 @@ export function slotsForTemp(temp, rain) {
   };
 }
 
+// farby, ktoré sa kontrolujú: všetko okrem šperkov (zlatá/strieborná ladí so všetkým)
+const colorLists = (items) => items.filter((i) => i.cat !== 'accessory' || TYPE_BY_ID[i.type]?.role !== 'jewelry').map((i) => i.colors || []);
+
 // Dĺžka strihu (tričko, sveter/mikina, bunda): kratšie / bežné / dlhšie
 export const CUTS = [
   { id: 'kratka', label: 'Kratší (crop)' },
@@ -116,8 +119,11 @@ export function scoreOutfit(items, ctx, prefs = {}) {
   // farby – berieme hlavnú farbu oblečenia; šperky (zlatá/strieborná) neriešime
   const clothes = items.filter((i) => i.cat !== 'accessory' || TYPE_BY_ID[i.type]?.role !== 'jewelry');
   const h = harmony(clothes.map((i) => i.colors?.[0]));
-  score += h.score * 2;
+  score += h.score * 3;
   reasons.push(h.note);
+  const cp = colorProblems(colorLists(items));
+  score -= 3 * cp.length;
+  reasons.unshift(...cp.map((p) => '⚠ ' + p));
 
   // štýl – koľko kúskov zdieľa štýl príležitosti
   const styleHits = items.filter((i) => (i.styles || []).some((s) => occ.styles.includes(s))).length;
@@ -208,13 +214,16 @@ export function generateOutfits(wardrobe, ctx, prefs = {}, opts = {}) {
       for (const m of midOptions) {
         // sveter/mikina sa nosí cez tričko, nie cez šaty
         if (m && base.length === 1 && base[0].cat === 'dress' && m.type !== 'kardigan') continue;
-        const broken = m ? layerProblems(base[0], m) : [];
+        const broken0 = m ? layerProblems(base[0], m) : [];
         for (const o of outerOptions) {
           const items = [...base];
           if (m) items.push(m);
           if (o) items.push(o);
           items.push(sh);
-          const withAcc = [...items, ...pickAccessories(items, acc, c, slots, prefs)];
+          const broken = [...broken0, ...colorProblems(colorLists(items))];
+          // doplnok, ktorý by pridal nesediacu farbu, vynecháme
+          const okAcc = pickAccessories(items, acc, c, slots, prefs).filter((a) => broken.length || !colorProblems(colorLists([...items, a])).length);
+          const withAcc = [...items, ...okAcc];
           const key = withAcc.map((i) => i.id).sort().join(',');
           if (exclude.has(key)) continue;
           const { score, reasons } = scoreOutfit(withAcc, c, prefs);

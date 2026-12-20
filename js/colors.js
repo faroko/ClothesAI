@@ -128,3 +128,27 @@ function hueDiff(a, b) {
   if (d > 180) d -= 360;
   return d;
 }
+
+// Prísnejšia kontrola celého outfitu (všetky farby kúskov, aj vedľajšie – vzory, potlače).
+// Vracia zoznam problémov; outfit s problémom appka ponúkne len vtedy, keď nič iné nevyjde.
+//  - najviac 2 výrazné (nie neutrálne) farby
+//  - 2 výrazné farby musia byť príbuzné alebo doplnkové, nie „biť sa“
+//  - spolu najviac 4 rôzne farby (aj neutrálne), inak je outfit príliš pestrý
+export function colorProblems(hexLists) {
+  const all = new Map();
+  const accents = [];
+  for (const list of hexLists) for (const hex of list || []) {
+    if (!hex) continue;
+    const n = nameColor(hex);
+    all.set(n.name, n);
+    if (!n.neutral && !accents.some((a) => a.name === n.name)) accents.push({ name: n.name, h: rgbToHsl(hexToRgb(hex))[0] });
+  }
+  const out = [];
+  if (accents.length > 2) out.push(`Priveľa výrazných farieb (${accents.map((a) => a.name).join(', ')})`);
+  else if (accents.length === 2) {
+    const d = Math.abs(hueDiff(accents[0].h, accents[1].h));
+    if (d > 40 && d < 150) out.push(`${accents[0].name} a ${accents[1].name} sa bijú`);
+  }
+  if (all.size > 4) out.push('Príliš pestré – viac ako 4 farby');
+  return out;
+}

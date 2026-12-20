@@ -115,3 +115,14 @@ test('pravidlá tričko + mikina: dĺžka strihu a najviac 2 farby', () => {
   for (const o of res) assert.ok(!o.items.some((i) => i.id === 't1'));
   assert.ok(scoreOutfit([w[0], w[2]], { temp: 5, occasion: 'casual', now: Date.now() }).reasons[0].startsWith('⚠'));
 });
+
+import { colorProblems } from '../js/colors.js';
+test('celý outfit: farby sa nebijú a nie je príliš pestrý', () => {
+  assert.equal(colorProblems([['#d0312d'], ['#2f8f4e']]).length, 1); // červená + zelená sa bijú
+  assert.deepEqual(colorProblems([['#d0312d'], ['#3f5a85'], ['#f7f7f5']]), []); // akcent + neutrálne
+  assert.ok(colorProblems([['#d0312d'], ['#f2c94c'], ['#2f6fd6']]).length >= 1); // 3 výrazné
+  const w = [mk('t1', 'tricko', '#d0312d'), mk('b1', 'nohavice', '#2f8f4e'), mk('b2', 'rifle', '#3f5a85'), mk('s1', 'tenisky', '#f7f7f5')];
+  const res = generateOutfits(w, { temp: 22, occasion: 'casual', now: Date.now() });
+  assert.ok(res.length > 0);
+  for (const o of res) assert.ok(!o.items.some((i) => i.id === 'b1'), 'zelené nohavice k červenému tričku nie');
+});
