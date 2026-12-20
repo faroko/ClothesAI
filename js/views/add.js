@@ -29,6 +29,11 @@ export async function render(root, params) {
     aspect: editing?.fit?.aspect || null,
   };
   if (editing && !st.aspect && editing.imgFront) st.aspect = await measure(editing.imgFront);
+  // pri úprave sa uložená fotka načíta ako originál, aby sa dala otočiť, vyrezať a dočistiť aj dodatočne
+  if (editing?.imgFront) {
+    st.original = await fileToCanvas(editing.imgFront, 2000).catch(() => null);
+    if (st.original) { st.mask = alphaMask(st.original); st.removedFront = !!st.mask; }
+  }
   draw(root);
   window.scrollTo(0, 0);
 }
@@ -51,7 +56,7 @@ function draw(root) {
       <label class="btn ghost small">${icon('image', 18)} Z galérie<input type="file" accept="image/*" data-photo="front" hidden></label>
       <button class="btn ghost small" type="button" data-rot="-1" data-side="front" aria-label="Otočiť doľava o 90°">${icon('rotl', 18)} 90°</button>
       <button class="btn ghost small" type="button" data-rot="1" data-side="front" aria-label="Otočiť doprava o 90°">${icon('rotr', 18)} 90°</button>
-      ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${st.removeBg ? 'checked' : ''}> Odstrániť pozadie</label>
+      ${st.original ? `<label class="btn ghost small"><input type="checkbox" id="rb" ${(st.editing ? st.removedFront : st.removeBg) ? 'checked' : ''}> Odstrániť pozadie</label>
       <button class="btn ghost small" id="fix" type="button">${icon('edit', 18)} Dočistiť ručne</button>` : ''}
     </div>` : ''}
 
@@ -236,7 +241,11 @@ async function rotate(root, side, dir) {
 }
 
 // Vyrezanie kúsku: najprv AI model, keď zlyhá (alebo nie je stiahnutý), záložná metóda podľa farby
-async function cutout(canvas) {
+async function cutout(canvas0) {
+  // priehľadné miesta (pri dodatočnej úprave už vyrezanej fotky) vyplniť bielou, aby ich model bral ako pozadie
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas0.width; canvas.height = canvas0.height;
+  const g = canvas.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(canvas0, 0, 0);
   try {
     const m = await segment(canvas);
     const cov = maskCoverage(m);
@@ -279,4 +288,13 @@ function measure(blob) {
     im.onerror = () => res(null);
     im.src = imgURL(blob);
   });
+}
+
+// maska z priehľadnosti uloženej fotky (null, ak fotka nemá vyrezané pozadie)
+function alphaMask(canvas) {
+  const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  const m = new Float32Array(canvas.width * canvas.height);
+  let transparent = 0;
+  for (let i = 0; i < m.length; i++) { m[i] = d[i * 4 + 3] / 255; if (m[i] < 0.5) transparent++; }
+  return transparent > m.length * 0.01 ? m : null;
 }
