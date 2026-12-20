@@ -196,3 +196,5 @@ p { line-height: 1.5; }
 .size-ctrl { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .size-ctrl input[type=range] { width: 100%; }
 .layer-title { margin: 18px 0 8px; font-size: 15px; }
+.stage .layer-clip { position: absolute; overflow: hidden; filter: drop-shadow(0 2px 3px rgba(0,0,0,.15)); }
+.stage .layer-clip img { position: absolute; max-width: none; }

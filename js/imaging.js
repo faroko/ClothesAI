@@ -121,9 +121,9 @@ export function applyMask(canvas, mask) {
   let minX = W, minY = H, maxX = -1, maxY = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
-    const a = mask[i];
+    const a = mask[i] < 0.2 ? 0 : mask[i]; // slabé zvyšky podkladu (tieň) zahodiť
     img.data[i * 4 + 3] = Math.round(a * 255);
-    if (a > 0.1) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    if (a > 0.5) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
   }
   if (maxX < 0) return canvas;
   const pad = 6;
