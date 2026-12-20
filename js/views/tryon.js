@@ -23,8 +23,8 @@ function aspectOf(blob, stored) {
 // Šírka nepriehľadnej časti fotky v páse riadkov (podiel šírky fotky).
 // Nohavice: pás = horné riadky. Vrch: lem = spodné riadky.
 const profiles = new Map();
-function rowWidth(blob, from, to) {
-  const key = (blob.size || 0) + ':' + (blob.type || '') + ':' + from;
+function rowWidth(blob, from, to, pct = 0.5) {
+  const key = (blob.size || 0) + ':' + (blob.type || '') + ':' + from + ':' + pct;
   if (profiles.has(key)) return profiles.get(key);
   const p = new Promise((res) => {
     const im = new Image();
@@ -40,7 +40,7 @@ function rowWidth(blob, from, to) {
         if (l >= 0) widths.push((r - l + 1) / W);
       }
       widths.sort((a, b) => a - b);
-      res(widths.length ? widths[Math.floor(widths.length / 2)] : null);
+      res(widths.length ? widths[Math.min(widths.length - 1, Math.floor(widths.length * pct))] : null);
     };
     im.onerror = () => res(null);
     im.src = imgURL(blob);
@@ -82,7 +82,7 @@ export async function render(root, params) {
   let waistW = null;
   if (pants) {
     const pb = placeItem(pants, aspects.get(pants.id), { back });
-    const wf = await rowWidth(imgOf(pants), 0.02, 0.07);
+    const wf = await rowWidth(imgOf(pants), 0, 0.12, 0.8);
     if (pb && wf) waistW = pb.width * wf;
   }
   const hems = new Map(await Promise.all(visible.filter((it) => HEM_K[it.type]).map(async (it) => [it.id, await rowWidth(imgOf(it), 0.9, 0.97)])));

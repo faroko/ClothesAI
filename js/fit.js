@@ -94,18 +94,20 @@ export const HEM_K = {
 
 // Prispôsobí vrchný kúsok šírke pásu nohavíc.
 // box = umiestnenie z placeItem, hemFrac = šírka lemu ako podiel šírky fotky,
-// waistW = šírka pásu nohavíc v % plochy. Dĺžka sa smie od bežnej odchýliť najviac o 15 %.
+// waistW = šírka pásu nohavíc v % plochy.
+// Kúsok sa zväčší rovnomerne (šírka aj dĺžka v rovnakom pomere, nedeformuje sa)
+// a jeho spodok sa ukotví pri páse nohavíc: tričko končí tesne pod pásom,
+// mikina a sveter pás zakrývajú, bunda siaha nižšie.
 export function fitToWaist(item, box, aspect, hemFrac, waistW) {
   const k = HEM_K[item.type];
   const f = FIT[item.type];
   if (!k || !f || !hemFrac || !waistW) return box;
   const { kL, kW } = fitScale(item);
-  let width = (waistW * k) / hemFrac;
-  const natH = (width * STAGE.w) / STAGE.h / aspect; // výška pri zachovaní pomeru strán
-  const height = clamp(natH, f.size * 0.85, f.size * 1.15) * kL;
-  width *= kW;
+  const width = ((waistW * k) / hemFrac) * kW;
+  const height = ((width * STAGE.w) / STAGE.h / aspect) * kL; // pomer strán fotky zostáva
+  const bottom = f.y + f.size; // kde má kúsok končiť (vzhľadom na pás nohavíc vo výške 44 %)
   const cx = box.left + box.width / 2;
-  return { ...box, width, height, left: cx - width / 2 };
+  return { ...box, width, height, left: cx - width / 2, top: Math.max(1, bottom - height) };
 }
 
 // zozadu sa nezobrazujú veci, ktoré sú len vpredu

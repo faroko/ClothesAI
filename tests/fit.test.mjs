@@ -36,3 +36,10 @@ test('tielko a tričko nie sú širšie ako pás nohavíc, sveter mierne širš�
     assert.ok(Math.abs(b.width * 0.8 - waist * k) < 1e-9, type);
   }
 });
+
+test('mikina sa zväčší rovnomerne a zakryje pás nohavíc', () => {
+  const it = { type: 'mikina', cat: 'mid' };
+  const b = fitToWaist(it, placeItem(it, 1.6), 1.6, 0.5, 30);
+  assert.ok(Math.abs(b.width / b.height - 1.6 * 620 / 340) < 1e-9); // pomer strán zachovaný
+  assert.ok(b.top + b.height > 44); // končí pod pásom nohavíc
+});
